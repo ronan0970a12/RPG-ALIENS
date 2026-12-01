@@ -90,3 +90,5 @@ As barras podem ficar em **0% ou negativas** (o mestre digita ou usa os botões 
 **Insanidade é invertida:** em 0% a imagem é a "cheia" (bom) e em 100% é a "vazia" (ruim); a porcentagem exibida continua sendo a de insanidade (0% = são, 100% = insano). Os estados especiais por debuff valem em qualquer valor.
 
 **Resolução das fotos:** a moldura (e a foto no cartão) tem proporção **7:10**. O ideal é **700 × 1000 px**; maiores na mesma proporção também servem (o app reduz para no máximo 1100 px no lado maior). Essa dica aparece embaixo das duas molduras.
+
+**Medo (Desespero / Terror / Pavor):** enquanto o personagem tiver um DEBUFF com um desses nomes, o **jogador** só enxerga a % da **Mana**; as outras barras aparecem como "??%" (também na Home e no link de leitura). É só visual: o **mestre continua vendo os valores reais**, e nada muda nos dados. Fora isso, a % de cada barra continua aparecendo mesmo com qualquer outro efeito ativo, inclusive 0% ou negativa.

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createCharacter, createFromImport, deleteCharacter, listMine, listSharedNpcs, subscribe } from '../lib/api.js';
-import { BARS, CATEGORIES, catInfo, normalizeSheet, parseImport, pctSigned } from '../lib/sheet.js';
+import { BARS, CATEGORIES, catInfo, normalizeSheet, parseImport, pctSigned, barHidden } from '../lib/sheet.js';
 import { Banner } from './Login.jsx';
 import { AdjustedPhoto } from './PhotoBox.jsx';
 import { Btn, Empty, Field, Modal } from './ui.jsx';
@@ -18,7 +18,7 @@ function CharCard({ c, onOpen, onDelete, isMaster }) {
           <h3>{c.name || 'Sem nome'}</h3>
           <p className="muted">{[d.info.rank, d.info.professions].filter(Boolean).join(' · ') || '—'}</p>
           <div className="mini-bars">
-            {BARS.map((b) => <span key={b.key} className={`mb tone-${b.tone}`} title={b.label}>{isMaster ? `${d.bars[b.key].cur}/${d.bars[b.key].max}` : `${pctSigned(d.bars[b.key].cur, d.bars[b.key].max)}%`}</span>)}
+            {BARS.map((b) => <span key={b.key} className={`mb tone-${b.tone}`} title={b.label}>{isMaster ? `${d.bars[b.key].cur}/${d.bars[b.key].max}` : (barHidden(b.key, d.effects) ? '??%' : `${pctSigned(d.bars[b.key].cur, d.bars[b.key].max)}%`)}</span>)}
             <span className="mb coin" title="Moedas">🪙 {d.coins}</span>
           </div>
         </div>

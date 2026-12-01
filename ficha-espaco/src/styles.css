@@ -255,3 +255,5 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .bar-ico { width: 104px; height: 76px; object-fit: contain; background: rgba(0, 0, 0, .25); }
 .bar-compact .bar-ico { width: 76px; height: 56px; }
 .photo-res { display: block; margin-top: 6px; color: var(--muted); font-size: .78rem; } .photo-res strong { color: var(--text); font-weight: 600; }
+.bar-veil { display: grid; place-items: center; font-size: 1.8rem; color: var(--muted); background: repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 6px, transparent 6px 12px), rgba(0,0,0,.35); }
+.bar-veiled .bar-top strong { color: var(--muted); letter-spacing: .08em; }

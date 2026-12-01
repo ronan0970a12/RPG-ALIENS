@@ -112,7 +112,7 @@ test('skills e talentos nascem com rank F', () => {
   assert.equal('rank' in newItem('equipamentos'), false);
 });
 
-import { barImageIndex, barSpecial, pctSigned } from '../src/lib/sheet.js';
+import { barImageIndex, barSpecial, pctSigned, barHidden, fearActive } from '../src/lib/sheet.js';
 test('imagem da barra por porcentagem', () => {
   const t = (cur, max, state) => barImageIndex({ cur, max, state });
   assert.equal(t(100, 100), 0); assert.equal(t(95, 100), 1); assert.equal(t(75, 100), 2); assert.equal(t(50, 100), 3);
@@ -147,4 +147,12 @@ test('insanidade é invertida: 0 = imagem cheia, máximo = imagem vazia', () => 
   assert.equal(t(0), 0); assert.equal(t(-20), 0); assert.equal(t(10), 1); assert.equal(t(25), 2); assert.equal(t(50), 3);
   assert.equal(t(75), 4); assert.equal(t(90), 5); assert.equal(t(95), 6); assert.equal(t(99), 7); assert.equal(t(100), 8);
   assert.equal(t(100, 'a'), 9, 'estado especial continua valendo');
+});
+
+test('Desespero/Terror: jogador só enxerga a % da Mana', () => {
+  const fx = (name, type = 'debuff') => [{ type, name }];
+  assert.equal(barHidden('sangue', fx('Terror')), true); assert.equal(barHidden('insanidade', fx('Desespero')), true);
+  assert.equal(barHidden('resistencia', fx('Pavor')), true); assert.equal(barHidden('mana', fx('Terror')), false);
+  assert.equal(barHidden('sangue', fx('Terror', 'buff')), false); assert.equal(barHidden('sangue', fx('Veneno')), false);
+  assert.equal(fearActive([]), false); assert.equal(fearActive(undefined), false);
 });

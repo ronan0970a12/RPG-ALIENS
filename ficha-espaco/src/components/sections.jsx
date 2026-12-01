@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import Icon from './Icon.jsx';
-import { ATTRS, BAR_SPECIALS, BARS, CATEGORIES, LISTS, RANKS, adjustBar, barImageIndex, barSpecial, catInfo, filterItems, infoFieldsFor, listCounts, makeId, moveItem, newItem, normalizeSheet, pct, pctSigned, BAR_MIN, setBarMax } from '../lib/sheet.js';
+import { ATTRS, BAR_SPECIALS, BARS, CATEGORIES, LISTS, RANKS, adjustBar, barHidden, barImageIndex, barSpecial, catInfo, filterItems, infoFieldsFor, listCounts, makeId, moveItem, newItem, normalizeSheet, pct, pctSigned, BAR_MIN, setBarMax } from '../lib/sheet.js';
 import { QUICK_DICE, attrExpr, quickExpr } from '../lib/dice.js';
 import { LANGS } from '../lib/translit.js';
 import { canvasToBlob, downloadCanvas, printCanvas } from '../lib/card.js';
@@ -17,6 +17,17 @@ export const STEPS = [-10, -5, -1, 1, 5, 10];
 export function BarMeter({ def, bar, compact, pctOnly, effects }) {
   const p = pctSigned(bar.cur, bar.max);
   const special = barSpecial(def.key, effects);
+  if (pctOnly && barHidden(def.key, effects)) {
+    return (
+      <div className={`bar bar-img bar-veiled tone-${def.tone}${compact ? ' bar-compact' : ''}`}>
+        <div className="bar-ico bar-veil" aria-hidden="true">?</div>
+        <div className="bar-body">
+          <div className="bar-top"><span>{def.label}</span><strong title="Você não consegue perceber isto agora">??%</strong></div>
+          <div className="meter" aria-hidden="true" />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={`bar bar-img tone-${def.tone}${compact ? ' bar-compact' : ''}`}>
       <img className="bar-ico" src={`${BASE}bars/${def.key}-${barImageIndex({ ...bar, state: special }, def.inverted)}.webp`} alt="" aria-hidden="true" draggable="false" />

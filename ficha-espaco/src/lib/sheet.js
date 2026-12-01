@@ -82,6 +82,11 @@ const DEBUFF_RULES = [
 ];
 const SPECIAL_PRIORITY = ['b', 'c', 'a'];
 /** Qual estado especial ('a'|'b'|'c'|'') uma barra assume pelos DEBUFFs ativos. */
+/** Com DEBUFF de Desespero/Terror/Pavor o jogador só enxerga a % da Mana (só visual: o mestre vê tudo e os valores reais não mudam). */
+export const FEAR_RE = /desesper|terror|pavor/;
+export const fearActive = (effects) => (effects || []).some((e) => e?.type === 'debuff' && FEAR_RE.test(fold(e.name)));
+export const barHidden = (barKey, effects) => barKey !== 'mana' && fearActive(effects);
+
 export function barSpecial(barKey, effects) {
   const found = new Set();
   (effects || []).forEach((e) => {

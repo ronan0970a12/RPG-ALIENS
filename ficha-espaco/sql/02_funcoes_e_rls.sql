@@ -92,7 +92,7 @@ create policy rolls_delete on public.rolls for delete using (public.is_master())
 -- parties
 drop policy if exists parties_select on public.parties;
 create policy parties_select on public.parties for select using (
-  public.is_master() or id in (select public.my_party_ids())
+  owner_id = auth.uid() or public.is_master() or id in (select public.my_party_ids())
 );
 drop policy if exists parties_insert on public.parties;
 create policy parties_insert on public.parties for insert with check (owner_id = auth.uid());

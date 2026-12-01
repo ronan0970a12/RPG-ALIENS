@@ -69,8 +69,7 @@ function StatusTab({ ctx }) {
                 </div>
               ) : (
                 <div className="attr-ctl grow">
-                  <div className="meter grow" role="meter" aria-label={a.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={attrPct(d, a.key)}><i style={{ width: `${attrPct(d, a.key)}%` }} /></div>
-                  <strong className="attr-pct">{attrPct(d, a.key)}%</strong>
+                  <strong className="attr-val grow">{d.attrs[a.key]}</strong>
                   <Btn variant="primary" size="sm" disabled={!canEdit} onClick={() => doRoll(attrExpr(a.key))}>🎲 d20</Btn>
                 </div>
               )}

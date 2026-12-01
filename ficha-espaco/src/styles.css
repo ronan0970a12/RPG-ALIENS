@@ -239,3 +239,4 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .reveal[class*='rar-'] { border-color: var(--rc); box-shadow: 0 0 40px color-mix(in srgb, var(--rc) 40%, transparent); } .reveal .rar-label, .reveal h2 { color: var(--rc); }
 .chip.rar-chip { color: var(--rc); border-color: var(--rc); }
 .thumb { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; background: #0a0d14; flex: none; } .thumb.tall { width: 44px; height: 62px; } .thumb.ph { display: grid; place-items: center; color: var(--muted); font-weight: 700; }
+.attr-val { font-size: 1.3rem; font-variant-numeric: tabular-nums; }

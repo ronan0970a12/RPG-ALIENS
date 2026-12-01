@@ -98,12 +98,12 @@ export function Overview({ ctx }) {
 
       <div className="grid2">
         <div className="card stack-s">
-          <h3>Sistema {isMaster ? '' : <small className="muted">(em %)</small>}</h3>
+          <h3>Sistema {isMaster ? '' : <small className="muted">(barras em %)</small>}</h3>
           {BARS.map((b) => <BarMeter key={b.key} def={b} bar={d.bars[b.key]} compact pctOnly={!isMaster} />)}
           <div className="attr-compact">
             {ATTRS.map((a) => (
               <button type="button" key={a.key} className="attr-pill" disabled={!canEdit} onClick={() => doRoll(attrExpr(a.key))} title={`Rolar 1d20 + ${a.label}`}>
-                <span>{a.label}</span><strong>{isMaster ? d.attrs[a.key] : `${attrPct(d, a.key)}%`}</strong><em>🎲</em>
+                <span>{a.label}</span><strong>{d.attrs[a.key]}</strong><em>🎲</em>
               </button>
             ))}
           </div>
@@ -193,7 +193,7 @@ export function DiceSection({ ctx }) {
           <Btn size="sm" disabled={!canEdit} onClick={() => doRoll('2d20kl1')}>Desvantagem</Btn>
         </div>
         <div className="chips">
-          {ATTRS.map((a) => <Btn key={a.key} size="sm" disabled={!canEdit} onClick={() => doRoll(attrExpr(a.key))}>{a.label}{isMaster ? ` (${d.attrs[a.key]})` : ` (${attrPct(d, a.key)}%)`}</Btn>)}
+          {ATTRS.map((a) => <Btn key={a.key} size="sm" disabled={!canEdit} onClick={() => doRoll(attrExpr(a.key))}>{a.label} ({d.attrs[a.key]})</Btn>)}
         </div>
         <RollResult r={last} />
       </div>

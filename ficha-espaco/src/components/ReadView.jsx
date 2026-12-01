@@ -42,7 +42,7 @@ export default function ReadView({ token, onTheme }) {
       </div>
       <div className="grid2">
         <div className="card stack-s"><h3>Barras</h3>{BARS.map((b) => <BarMeter key={b.key} def={b} bar={d.bars[b.key]} compact pctOnly />)}
-          <h3>Atributos</h3><div className="attr-compact">{ATTRS.map((a) => <div key={a.key} className="attr-pill"><span>{a.label}</span><strong>{attrPct(d, a.key)}%</strong></div>)}</div></div>
+          <h3>Atributos</h3><div className="attr-compact">{ATTRS.map((a) => <div key={a.key} className="attr-pill"><span>{a.label}</span><strong>{d.attrs[a.key]}</strong></div>)}</div></div>
         <div className="card stack-s"><h3>Cartão</h3><CardCanvas sheet={d} id={res.id} className="card-prev" /></div>
       </div>
       {LISTS.filter((l) => d.lists[l.key].length).map((l) => (

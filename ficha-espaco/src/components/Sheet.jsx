@@ -93,7 +93,7 @@ export default function Sheet({ id, user, isMaster, install, onNav, onTheme, lef
     if (!draft) return null;
     try {
       const res = roll(expr, draft.data.attrs);
-      const text = formatRoll(res, { hideAttrs: !isMaster });
+      const text = formatRoll(res);
       setLast({ ...res, text });
       const detail = { parts: res.parts, crit: res.crit };
       const name = draft.data.info.name || '';

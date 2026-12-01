@@ -21,7 +21,7 @@ React 18 + Vite (JavaScript) · Supabase (login, Postgres, Storage, Realtime) ·
 
 ### 1) Supabase
 1. Crie um projeto em supabase.com.
-2. No **SQL Editor**, rode **na ordem**: `sql/01_tabelas.sql`, `sql/02_funcoes_e_rls.sql`, `sql/03_storage.sql`, `sql/04_rpcs_e_realtime.sql`, **`sql/05_sistema.sql`** (Sistema, loja e cartas). Opcional: `sql/06_exemplo_loja_cartas.sql` (um item e a carta "The Earth" de exemplo).
+2. No **SQL Editor**, rode **na ordem**: `sql/01_tabelas.sql`, `sql/02_funcoes_e_rls.sql`, `sql/03_storage.sql`, `sql/04_rpcs_e_realtime.sql`, **`sql/05_sistema.sql`** (Sistema, loja e cartas). Opcional: `sql/07_correcao_party.sql` (só se você já tinha rodado o 02 antes: corrige o erro ao criar party). Opcional: `sql/06_exemplo_loja_cartas.sql` (um item e a carta "The Earth" de exemplo).
 3. Em **Authentication → Providers**, deixe E-mail/senha ligado. Em **Authentication → URL Configuration**, coloque o endereço do seu site (Vercel) em *Site URL* e em *Redirect URLs* (necessário para “Esqueci minha senha”).
 4. Crie sua conta no app e depois torne-se mestre rodando no SQL Editor:
    ```sql
@@ -71,4 +71,4 @@ tests/                node --test
 
 **Limite importante:** o jogador não consegue *alterar* os valores reais, mas eles continuam dentro dos dados da própria ficha (o navegador recebe o número; a interface só mostra %). Quem abrir as ferramentas do navegador consegue ver o valor. Esconder de verdade exigiria separar os dados em outra tabela.
 
-**Suposições:** moedas são por ficha; a % de atributo = valor ÷ máximo (padrão 20); o jogador nunca vê a lista de recompensas de uma carta; recompensa de buff adiciona um estado e a de habilidade adiciona uma skill.
+**Suposições:** moedas são por ficha; o jogador nunca vê a lista de recompensas de uma carta; recompensa de buff adiciona um estado e a de habilidade adiciona uma skill.

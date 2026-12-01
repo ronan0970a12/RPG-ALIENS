@@ -1,0 +1,74 @@
+# Fichas de RPG · Espaço, Xenomorfos & Aliens
+
+App web de fichas de RPG de mesa em português do Brasil. Categorias: **Humano**, **Alien**, **Predador Apex** e **Outros** (o jogador escreve a raça).
+React 18 + Vite (JavaScript) · Supabase (login, Postgres, Storage, Realtime) · Vercel · PWA.
+
+## O que tem
+- **Ficha**: Nome, Raça, Idade, Altura, Peso, Profissões, Hierarquia/Rank, Player, nascimento e local.
+- **Barras** (atual/máximo, botões −10…+10): Insanidade 0/100, Sangue 30/30, Mana 10/10, Resistência 15/15.
+- **Atributos** Físico, Foco e Mental, com − / + e botão d20 (1d20 + atributo). Não há nível nem XP.
+- **Dados**: `1d20+Físico+2`, `2d6+1d4`, `2d20kh1` (vantagem), `2d20kl1` (desvantagem), botões d4…d100, crítico/falha crítica no d20, histórico e atalhos salvos por ficha.
+- **Listas**: Equipamentos, Skills, Talentos, Mutações, Anotações e Histórico (adicionar, editar na hora, ▲▼, busca, “Desfazer” ao remover).
+- **Cartão universal** (um único modelo): título editável na faixa do topo, foto com moldura, nome e nome no idioma escolhido (japonês, coreano, chinês, russo, árabe, grego ou nenhum), Rank/Hierarquia, dados, código de barras, cores personalizáveis, baixar PNG e imprimir/PDF.
+- **Fotos** (2 por ficha, moldura 7:10): redução e compressão no navegador, envio ao Storage, “Ajustar” com arrastar e zoom (vale na ficha e no cartão).
+- **Mestre**: vê e edita todas as fichas; histórico completo de dados ao vivo; cria NPCs; compartilha NPCs com um ou vários players (eles só leem); painel de combate (iniciativa, rodadas, turnos e barras de vários personagens).
+- **Party**: qualquer pessoa cria; o dono convida players (que aceitam) ou NPCs. **NPC nunca entra sozinho**: fica “aguardando o mestre”, que aprova ou recusa. (Se quem convida é o mestre, o NPC entra direto.)
+- **Salvamento automático** (700 ms) com bloqueio otimista: nunca sobrescreve alteração de outra pessoa sem avisar (“Carregar a versão nova” / “Manter a minha”) e atualiza em **tempo real**.
+- Exportar/importar JSON, **link de leitura** por token (sem login, desativável), última ficha em cache para abrir offline só para leitura, PWA instalável.
+- Fundo galáctico em vídeo (`public/space.mp4`), com botão 🌌 para ligar/desligar. Com “reduzir movimento” ativado no sistema, usa só a imagem estática.
+
+## Como colocar no ar
+
+### 1) Supabase
+1. Crie um projeto em supabase.com.
+2. No **SQL Editor**, rode **na ordem**: `sql/01_tabelas.sql`, `sql/02_funcoes_e_rls.sql`, `sql/03_storage.sql`, `sql/04_rpcs_e_realtime.sql`, **`sql/05_sistema.sql`** (Sistema, loja e cartas). Opcional: `sql/06_exemplo_loja_cartas.sql` (um item e a carta "The Earth" de exemplo).
+3. Em **Authentication → Providers**, deixe E-mail/senha ligado. Em **Authentication → URL Configuration**, coloque o endereço do seu site (Vercel) em *Site URL* e em *Redirect URLs* (necessário para “Esqueci minha senha”).
+4. Crie sua conta no app e depois torne-se mestre rodando no SQL Editor:
+   ```sql
+   insert into public.masters (user_id)
+   select id from auth.users where email = 'SEU-EMAIL@exemplo.com';
+   ```
+
+### 2) Rodar no seu computador
+```bash
+npm install
+cp .env.example .env     # preencha VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY
+npm run dev
+npm test                 # testes de dados, transliteração e regras da ficha
+```
+
+### 3) Vercel
+Suba a pasta para o GitHub, importe no Vercel (preset **Vite**) e cadastre em *Settings → Environment Variables*:
+`VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`. O `vercel.json` já faz o roteamento do app.
+
+## Estrutura
+```
+sql/                  tabelas, RLS, Storage, funções (RPC) e Realtime
+src/lib/              dice.js (dados) · translit.js · sheet.js (regras) · card.js · image.js · api.js · useCharacter.js
+src/components/       telas e seções (Sheet, Home, Master, Party, ReadView…)
+public/               banner.jpg, space.mp4, ícones, manifest e service worker
+tests/                node --test
+```
+
+## Notas e decisões
+- A transliteração do nome é fonética e aproximada; o jogador pode corrigir à mão (botão “Editar” no cartão).
+- A raça só é editável em **Outros**; nas demais categorias ela vem da categoria.
+- Sem efeitos automáticos: tudo é número e botão manual (nada de penalidade automática).
+- Para trocar o fundo: substitua `public/space.mp4` (ideal: curto, leve e sem áudio) e `public/banner.jpg` (proporção 3:1).
+- Fontes (Inter, Orbitron e Noto Sans JP/KR/SC/Arabic) vêm do Google Fonts; sem internet o cartão usa a fonte padrão do sistema.
+
+
+## Sistema, loja e cartas de buff
+
+**Sistema** (menu da ficha) tem 4 abas: Status, Inventário, Loja e Cartas.
+
+- **Status:** o jogador vê só **%** (ex.: 500 de 1000 = 50%). O mestre vê e edita o valor real (500/1000), os atributos (com máximo), o **Estado atual** (BUFF/DEBUFF: fraqueza, veneno…) e as **moedas** de cada ficha.
+- **Quem edita o quê:** barras, atributos, estados, moedas e inventário só mudam pelo mestre (ou por compra/carta). Isso é garantido no servidor (trigger `characters_guard`): se o jogador tentar gravar esses campos, são revertidos.
+- **Loja** (Painel do Mestre → Loja): o mestre cadastra itens com preço, **estoque total** e **limite por jogador** (vazio = ilimitado). O jogador compra com as moedas que o mestre deu à ficha dele.
+- **Cartas** (Painel do Mestre → Cartas): o mestre cadastra cada carta (número, nome, preço) e suas **recompensas** com raridade (comum, incomum, raro, épico, lendário) e peso. O sorteio é ponderado: quanto menor o peso, mais difícil. O painel mostra a chance de cada recompensa. Tipos: nada, moedas, item, buff, habilidade e evolução.
+- **Evolução:** da carta nº 4 (The Earth) em diante são cartas de evolução. A recompensa vira um item no inventário; o jogador usa em uma skill/talento (ex.: rank F → E). Só funciona se a skill estiver no rank de origem.
+- O saldo de moedas aparece na Home, na Visão geral, na leitura por link e no **cartão** (PNG).
+
+**Limite importante:** o jogador não consegue *alterar* os valores reais, mas eles continuam dentro dos dados da própria ficha (o navegador recebe o número; a interface só mostra %). Quem abrir as ferramentas do navegador consegue ver o valor. Esconder de verdade exigiria separar os dados em outra tabela.
+
+**Suposições:** moedas são por ficha; a % de atributo = valor ÷ máximo (padrão 20); o jogador nunca vê a lista de recompensas de uma carta; recompensa de buff adiciona um estado e a de habilidade adiciona uma skill.

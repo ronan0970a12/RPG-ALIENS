@@ -1,0 +1,113 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  newSheet, normalizeSheet, adjustBar, setBarMax, raceEditable, effectiveRace, validateSheet,
+  infoFieldsFor, exportSheet, parseImport, moveItem, filterItems, CATEGORIES, BARS, LISTS,
+} from '../src/lib/sheet.js';
+
+test('categorias: Humano, Alien, Predador Apex e Outros', () => {
+  assert.deepEqual(CATEGORIES.map((c) => c.id), ['humano', 'alien', 'predador', 'outros']);
+});
+test('barras iniciais: Insanidade 0/100, Sangue 30/30, Mana 10/10, Resistência 15/15', () => {
+  const s = newSheet('humano');
+  assert.deepEqual(s.bars.insanidade, { cur: 0, max: 100 });
+  assert.deepEqual(s.bars.sangue, { cur: 30, max: 30 });
+  assert.deepEqual(s.bars.mana, { cur: 10, max: 10 });
+  assert.deepEqual(s.bars.resistencia, { cur: 15, max: 15 });
+  assert.deepEqual(BARS.map((b) => b.key), ['insanidade', 'sangue', 'mana', 'resistencia']);
+});
+test('sem nível/XP e sem Kagune/Quinque', () => {
+  const s = newSheet('alien');
+  const txt = JSON.stringify(s).toLowerCase();
+  for (const w of ['kagune', 'quinque', 'xp', 'nivel', 'level']) assert.ok(!txt.includes(w), w);
+  assert.deepEqual(Object.keys(s.attrs), ['fisico', 'foco', 'mental']);
+  assert.ok(LISTS.some((l) => l.key === 'skills') && LISTS.some((l) => l.key === 'talentos') && LISTS.some((l) => l.key === 'mutacoes'));
+});
+test('raça editável só em Outros', () => {
+  assert.equal(raceEditable('outros'), true);
+  for (const c of ['humano', 'alien', 'predador']) assert.equal(raceEditable(c), false);
+  const s = newSheet('outros'); s.info.race = 'Synth';
+  assert.equal(effectiveRace(s, 'outros'), 'Synth');
+  assert.equal(effectiveRace(newSheet('predador'), 'predador'), 'Predador Apex');
+  assert.equal(infoFieldsFor('outros').find((f) => f.key === 'race').readOnly, false);
+  assert.equal(infoFieldsFor('alien').find((f) => f.key === 'race').readOnly, true);
+});
+test('validação: nome obrigatório e raça em Outros', () => {
+  assert.equal(validateSheet(newSheet('humano'), 'humano').length, 1);
+  const s = newSheet('outros'); s.info.name = 'X';
+  assert.equal(validateSheet(s, 'outros').length, 1);
+  s.info.race = 'Y';
+  assert.equal(validateSheet(s, 'outros').length, 0);
+});
+test('barras ficam entre 0 e o máximo', () => {
+  let b = { cur: 5, max: 10 };
+  assert.equal(adjustBar(b, 99).cur, 10);
+  assert.equal(adjustBar(b, -99).cur, 0);
+  assert.deepEqual(setBarMax({ cur: 8, max: 10 }, 4), { cur: 4, max: 4 });
+});
+test('normalizeSheet completa o que falta e corrige valores ruins', () => {
+  const s = normalizeSheet({ info: { name: 'A' }, bars: { sangue: { cur: 999, max: 20 } }, attrs: { fisico: 'x' } }, 'predador');
+  assert.equal(s.bars.sangue.cur, 20);
+  assert.equal(s.attrs.fisico, 0);
+  assert.equal(s.info.race, 'Predador Apex');
+  assert.equal(s.lists.skills.length, 0);
+  assert.equal(normalizeSheet(null).bars.mana.max, 10);
+});
+test('exportar e importar ficha', () => {
+  const s = newSheet('alien'); s.info.name = 'Rainha';
+  const txt = exportSheet({ category: 'alien', name: 'Rainha', data: s });
+  const back = parseImport(txt);
+  assert.equal(back.category, 'alien');
+  assert.equal(back.data.info.name, 'Rainha');
+  assert.throws(() => parseImport('{{'), /JSON/);
+  assert.throws(() => parseImport('{"a":1}'), /não é uma ficha/);
+});
+test('listas: reordenar e buscar', () => {
+  const a = [{ id: 1, name: 'Pulso', extra: '', desc: '' }, { id: 2, name: 'Faca', extra: '', desc: 'afiada' }];
+  assert.deepEqual(moveItem(a, 0, 1).map((x) => x.id), [2, 1]);
+  assert.deepEqual(moveItem(a, 0, -1).map((x) => x.id), [1, 2]);
+  assert.equal(filterItems(a, 'AFIADA').length, 1);
+  assert.equal(filterItems(a, 'pulso')[0].i, 0);
+  assert.equal(filterItems(a, '').length, 2);
+});
+
+import { pct, nextRank, RANKS, pickProtected, stripProtected, sameUnprotected, PROTECTED_KEYS, newEffect, newItem } from '../src/lib/sheet.js';
+
+test('o player vê só %: 500 de 1000 vira 50%', () => {
+  assert.equal(pct(500, 1000), 50);
+  assert.equal(pct(0, 100), 0);
+  assert.equal(pct(30, 30), 100);
+  assert.equal(pct(5, 0), 0);
+  assert.equal(pct(2000, 1000), 100);
+});
+test('sistema: estados, moedas, inventário e teto dos atributos', () => {
+  const s = newSheet('humano');
+  assert.deepEqual([s.effects, s.coins, s.inventory], [[], 0, []]);
+  assert.equal(s.attrMax.fisico, 20);
+  const e = newEffect({ type: 'debuff', name: 'Veneno' });
+  assert.equal(e.type, 'debuff');
+  const n = normalizeSheet({ coins: -5, attrMax: { foco: 0 }, effects: 'x' }, 'alien');
+  assert.equal(n.coins, 0);
+  assert.equal(n.attrMax.foco, 20);
+  assert.deepEqual(n.effects, []);
+});
+test('dados protegidos: a ficha com mudança só neles não conta como edição de outra pessoa', () => {
+  const a = { info: { name: 'A' }, coins: 1, bars: { x: 1 } };
+  const b = { info: { name: 'A' }, coins: 99, bars: { x: 5 } };
+  assert.equal(sameUnprotected(a, b), true);
+  assert.equal(sameUnprotected(a, { ...b, info: { name: 'B' } }), false);
+  assert.deepEqual(Object.keys(pickProtected(a)).sort(), ['bars', 'coins']);
+  assert.equal('coins' in stripProtected(a), false);
+  assert.deepEqual(PROTECTED_KEYS, ['bars', 'attrs', 'attrMax', 'effects', 'coins', 'inventory']);
+});
+test('ranks sobem um degrau: F → E → D', () => {
+  assert.equal(nextRank('F'), 'E');
+  assert.equal(nextRank('E'), 'D');
+  assert.equal(nextRank('S'), 'S');
+  assert.deepEqual(RANKS.slice(0, 3), ['F', 'E', 'D']);
+});
+test('skills e talentos nascem com rank F', () => {
+  assert.equal(newItem('skills').rank, 'F');
+  assert.equal(newItem('talentos').rank, 'F');
+  assert.equal('rank' in newItem('equipamentos'), false);
+});

@@ -1,0 +1,158 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  newSheet, normalizeSheet, adjustBar, setBarMax, raceEditable, effectiveRace, validateSheet,
+  infoFieldsFor, exportSheet, parseImport, moveItem, filterItems, CATEGORIES, BARS, LISTS,
+} from '../src/lib/sheet.js';
+
+test('categorias: Humano, Alien, Predador Apex e Outros', () => {
+  assert.deepEqual(CATEGORIES.map((c) => c.id), ['humano', 'alien', 'predador', 'outros']);
+});
+test('barras iniciais: Insanidade 0/100, Sangue 30/30, Mana 10/10, Resistência 15/15', () => {
+  const s = newSheet('humano');
+  assert.deepEqual(s.bars.insanidade, { cur: 0, max: 100 });
+  assert.deepEqual(s.bars.sangue, { cur: 30, max: 30 });
+  assert.deepEqual(s.bars.mana, { cur: 10, max: 10 });
+  assert.deepEqual(s.bars.resistencia, { cur: 15, max: 15 });
+  assert.deepEqual(BARS.map((b) => b.key), ['insanidade', 'sangue', 'mana', 'resistencia']);
+});
+test('sem nível/XP e sem Kagune/Quinque', () => {
+  const s = newSheet('alien');
+  const txt = JSON.stringify(s).toLowerCase();
+  for (const w of ['kagune', 'quinque', 'xp', 'nivel', 'level']) assert.ok(!txt.includes(w), w);
+  assert.deepEqual(Object.keys(s.attrs), ['fisico', 'foco', 'mental']);
+  assert.ok(LISTS.some((l) => l.key === 'skills') && LISTS.some((l) => l.key === 'talentos') && LISTS.some((l) => l.key === 'mutacoes'));
+});
+test('raça editável só em Outros', () => {
+  assert.equal(raceEditable('outros'), true);
+  for (const c of ['humano', 'alien', 'predador']) assert.equal(raceEditable(c), false);
+  const s = newSheet('outros'); s.info.race = 'Synth';
+  assert.equal(effectiveRace(s, 'outros'), 'Synth');
+  assert.equal(effectiveRace(newSheet('predador'), 'predador'), 'Predador Apex');
+  assert.equal(infoFieldsFor('outros').find((f) => f.key === 'race').readOnly, false);
+  assert.equal(infoFieldsFor('alien').find((f) => f.key === 'race').readOnly, true);
+});
+test('validação: nome obrigatório e raça em Outros', () => {
+  assert.equal(validateSheet(newSheet('humano'), 'humano').length, 1);
+  const s = newSheet('outros'); s.info.name = 'X';
+  assert.equal(validateSheet(s, 'outros').length, 1);
+  s.info.race = 'Y';
+  assert.equal(validateSheet(s, 'outros').length, 0);
+});
+test('barras não passam do máximo, mas podem ficar negativas', () => {
+  let b = { cur: 5, max: 10 };
+  assert.equal(adjustBar(b, 99).cur, 10);
+  assert.equal(adjustBar(b, -99).cur, -94);
+  assert.deepEqual(setBarMax({ cur: 8, max: 10 }, 4), { cur: 4, max: 4 });
+});
+test('normalizeSheet completa o que falta e corrige valores ruins', () => {
+  const s = normalizeSheet({ info: { name: 'A' }, bars: { sangue: { cur: 999, max: 20 } }, attrs: { fisico: 'x' } }, 'predador');
+  assert.equal(s.bars.sangue.cur, 20);
+  assert.equal(s.attrs.fisico, 0);
+  assert.equal(s.info.race, 'Predador Apex');
+  assert.equal(s.lists.skills.length, 0);
+  assert.equal(normalizeSheet(null).bars.mana.max, 10);
+});
+test('exportar e importar ficha', () => {
+  const s = newSheet('alien'); s.info.name = 'Rainha';
+  const txt = exportSheet({ category: 'alien', name: 'Rainha', data: s });
+  const back = parseImport(txt);
+  assert.equal(back.category, 'alien');
+  assert.equal(back.data.info.name, 'Rainha');
+  assert.throws(() => parseImport('{{'), /JSON/);
+  assert.throws(() => parseImport('{"a":1}'), /não é uma ficha/);
+});
+test('listas: reordenar e buscar', () => {
+  const a = [{ id: 1, name: 'Pulso', extra: '', desc: '' }, { id: 2, name: 'Faca', extra: '', desc: 'afiada' }];
+  assert.deepEqual(moveItem(a, 0, 1).map((x) => x.id), [2, 1]);
+  assert.deepEqual(moveItem(a, 0, -1).map((x) => x.id), [1, 2]);
+  assert.equal(filterItems(a, 'AFIADA').length, 1);
+  assert.equal(filterItems(a, 'pulso')[0].i, 0);
+  assert.equal(filterItems(a, '').length, 2);
+});
+
+import { pct, nextRank, RANKS, pickProtected, stripProtected, sameUnprotected, PROTECTED_KEYS, newEffect, newItem } from '../src/lib/sheet.js';
+
+test('o player vê só %: 500 de 1000 vira 50%', () => {
+  assert.equal(pct(500, 1000), 50);
+  assert.equal(pct(0, 100), 0);
+  assert.equal(pct(30, 30), 100);
+  assert.equal(pct(5, 0), 0);
+  assert.equal(pct(2000, 1000), 100);
+});
+test('sistema: estados, moedas, inventário e teto dos atributos', () => {
+  const s = newSheet('humano');
+  assert.deepEqual([s.effects, s.coins, s.inventory], [[], 0, []]);
+  assert.equal(s.attrMax.fisico, 20);
+  const e = newEffect({ type: 'debuff', name: 'Veneno' });
+  assert.equal(e.type, 'debuff');
+  const n = normalizeSheet({ coins: -5, attrMax: { foco: 0 }, effects: 'x' }, 'alien');
+  assert.equal(n.coins, 0);
+  assert.equal(n.attrMax.foco, 20);
+  assert.deepEqual(n.effects, []);
+});
+test('dados protegidos: a ficha com mudança só neles não conta como edição de outra pessoa', () => {
+  const a = { info: { name: 'A' }, coins: 1, bars: { x: 1 } };
+  const b = { info: { name: 'A' }, coins: 99, bars: { x: 5 } };
+  assert.equal(sameUnprotected(a, b), true);
+  assert.equal(sameUnprotected(a, { ...b, info: { name: 'B' } }), false);
+  assert.deepEqual(Object.keys(pickProtected(a)).sort(), ['bars', 'coins']);
+  assert.equal('coins' in stripProtected(a), false);
+  assert.deepEqual(PROTECTED_KEYS, ['bars', 'attrs', 'attrMax', 'effects', 'coins', 'inventory']);
+});
+test('ranks sobem um degrau: F → E → D', () => {
+  assert.equal(nextRank('F'), 'E');
+  assert.equal(nextRank('E'), 'D');
+  assert.equal(nextRank('S'), 'S');
+  assert.deepEqual(RANKS.slice(0, 3), ['F', 'E', 'D']);
+});
+test('skills e talentos nascem com rank F', () => {
+  assert.equal(newItem('skills').rank, 'F');
+  assert.equal(newItem('talentos').rank, 'F');
+  assert.equal('rank' in newItem('equipamentos'), false);
+});
+
+import { barImageIndex, barSpecial, pctSigned, barHidden, fearActive } from '../src/lib/sheet.js';
+test('imagem da barra por porcentagem', () => {
+  const t = (cur, max, state) => barImageIndex({ cur, max, state });
+  assert.equal(t(100, 100), 0); assert.equal(t(95, 100), 1); assert.equal(t(75, 100), 2); assert.equal(t(50, 100), 3);
+  assert.equal(t(25, 100), 4); assert.equal(t(10, 100), 5); assert.equal(t(5, 100), 6); assert.equal(t(1, 100), 7);
+  assert.equal(t(1, 1000), 7, 'qualquer valor > 0 nunca mostra vazio'); assert.equal(t(0, 100), 8); assert.equal(t(0, 0), 8);
+  assert.equal(t(50, 100, 'b'), 10); assert.equal(t(0, 100, 'c'), 11); assert.equal(t(50, 100, 'x'), 3);
+});
+
+test('DEBUFFs ativam estados especiais das barras', () => {
+  const d = (name, type = 'debuff') => ({ type, name });
+  assert.equal(barSpecial('resistencia', [d('Cansaço')]), 'a');
+  assert.equal(barSpecial('resistencia', [d('Fadiga'), d('Exaustão')]), 'b');
+  assert.equal(barSpecial('resistencia', [d('Sobrecarga')]), 'c');
+  assert.equal(barSpecial('sangue', [d('Envenenado')]), 'c');
+  assert.equal(barSpecial('sangue', [d('Veneno necrozante')]), 'b');
+  assert.equal(barSpecial('sangue', [d('Vulnerável')]), 'a');
+  assert.equal(barSpecial('insanidade', [d('Desespero')]), 'c');
+  assert.equal(barSpecial('sangue', [d('Veneno', 'buff')]), '', 'BUFF não ativa');
+  assert.equal(barSpecial('mana', [d('Veneno')]), '');
+  assert.equal(barSpecial('sangue', []), ''); assert.equal(barSpecial('sangue', undefined), '');
+});
+
+test('porcentagem com sinal: 0% e negativo continuam aparecendo', () => {
+  assert.equal(pctSigned(500, 1000), 50); assert.equal(pctSigned(0, 100), 0); assert.equal(pctSigned(-25, 100), -25);
+  assert.equal(pctSigned(-1, 1000), 0, 'sem "-0"'); assert.equal(pctSigned(5, 0), 0);
+  assert.equal(barImageIndex({ cur: -20, max: 100 }), 8);
+  assert.equal(barImageIndex({ cur: -20, max: 100, state: 'b' }), 10);
+});
+
+test('insanidade é invertida: 0 = imagem cheia, máximo = imagem vazia', () => {
+  const t = (cur, state) => barImageIndex({ cur, max: 100, state }, true);
+  assert.equal(t(0), 0); assert.equal(t(-20), 0); assert.equal(t(10), 1); assert.equal(t(25), 2); assert.equal(t(50), 3);
+  assert.equal(t(75), 4); assert.equal(t(90), 5); assert.equal(t(95), 6); assert.equal(t(99), 7); assert.equal(t(100), 8);
+  assert.equal(t(100, 'a'), 9, 'estado especial continua valendo');
+});
+
+test('Desespero/Terror: jogador só enxerga a % da Mana', () => {
+  const fx = (name, type = 'debuff') => [{ type, name }];
+  assert.equal(barHidden('sangue', fx('Terror')), true); assert.equal(barHidden('insanidade', fx('Desespero')), true);
+  assert.equal(barHidden('resistencia', fx('Pavor')), true); assert.equal(barHidden('mana', fx('Terror')), false);
+  assert.equal(barHidden('sangue', fx('Terror', 'buff')), false); assert.equal(barHidden('sangue', fx('Veneno')), false);
+  assert.equal(fearActive([]), false); assert.equal(fearActive(undefined), false);
+});

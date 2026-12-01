@@ -102,6 +102,9 @@ export default function PhotoBox({ src, adj, canEdit, userId, onChange, label })
           {src ? <Btn size="sm" onClick={() => onChange({ src: '', adj: { x: 0, y: 0, z: 1 } })} aria-label="Remover foto">✕</Btn> : null}
         </div>
       ) : null}
+      <small className="photo-res" title="A moldura tem proporção 7:10, a mesma da foto no cartão. Imagens maiores na mesma proporção também servem (são reduzidas a no máximo 1100 px no lado maior).">
+        Ideal: <strong>700 × 1000 px</strong> (7:10)
+      </small>
       {crop ? <Cropper src={src} adj={adj} onClose={() => setCrop(false)} onSave={(a) => { onChange({ src, adj: a }); setCrop(false); }} /> : null}
     </div>
   );

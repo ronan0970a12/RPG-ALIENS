@@ -7,14 +7,15 @@ import { Btn, Modal } from './ui.jsx';
 import { useToast } from './Toast.jsx';
 import { CardSection, DiceSection, InfoSection, ListSection, Overview, RollResult } from './sections.jsx';
 import SistemaSection from './Sistema.jsx';
+import Icon from './Icon.jsx';
 
 const SECTIONS = [
-  { id: 'geral', label: 'Visão geral' },
-  { id: 'info', label: 'Informações pessoais' },
-  { id: 'sistema', label: 'Sistema' },
-  { id: 'dados', label: 'Dados' },
-  ...LISTS.map((l) => ({ id: l.key, label: l.label })),
-  { id: 'cartao', label: 'Cartão' },
+  { id: 'geral', label: 'Visão geral', icon: 'geral' },
+  { id: 'info', label: 'Informações pessoais', icon: 'info' },
+  { id: 'sistema', label: 'Sistema', icon: 'sistema' },
+  { id: 'dados', label: 'Dados', icon: 'dados' },
+  ...LISTS.map((l) => ({ id: l.key, label: l.label, icon: l.key })),
+  { id: 'cartao', label: 'Cartão', icon: 'cartao' },
 ];
 
 function ShareModal({ char, onClose, onChanged }) {
@@ -163,16 +164,16 @@ export default function Sheet({ id, user, isMaster, install, onNav, onTheme, lef
             <div className="drawer-head"><strong>Ficha</strong><button type="button" className="btn btn-ghost btn-sm" onClick={() => setMenu(false)} aria-label="Fechar menu">✕</button></div>
             <nav className="drawer-nav">
               {SECTIONS.map((s) => (
-                <button type="button" key={s.id} className={sec === s.id ? 'on' : ''} onClick={() => { setSec(s.id); setMenu(false); }}>{s.label}</button>
+                <button type="button" key={s.id} className={sec === s.id ? 'on' : ''} onClick={() => { setSec(s.id); setMenu(false); }}><Icon name={s.icon} size={34} /><span>{s.label}</span></button>
               ))}
             </nav>
             <div className="drawer-actions">
               <small>Ações</small>
-              <button type="button" onClick={exportJson}>Exportar (JSON)</button>
-              {canEdit ? <button type="button" onClick={() => fileRef.current?.click()}>Importar (JSON)</button> : null}
-              {canEdit && !char.is_npc ? <button type="button" onClick={() => { setModal('share'); setMenu(false); }}>Link de leitura</button> : null}
-              {!install.installed ? <button type="button" onClick={() => { setModal('install'); setMenu(false); }}>Instalar app</button> : null}
-              <button type="button" onClick={() => onNav('home')}>← Voltar às fichas</button>
+              <button type="button" onClick={exportJson}><Icon name="exportar" size={28} /><span>Exportar (JSON)</span></button>
+              {canEdit ? <button type="button" onClick={() => fileRef.current?.click()}><Icon name="importar" size={28} /><span>Importar (JSON)</span></button> : null}
+              {canEdit && !char.is_npc ? <button type="button" onClick={() => { setModal('share'); setMenu(false); }}><Icon name="link" size={28} /><span>Link de leitura</span></button> : null}
+              {!install.installed ? <button type="button" onClick={() => { setModal('install'); setMenu(false); }}><Icon name="instalar" size={28} /><span>Instalar app</span></button> : null}
+              <button type="button" onClick={() => onNav('home')}><Icon name="voltar" size={28} /><span>Voltar às fichas</span></button>
             </div>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={importJson} />
           </aside>

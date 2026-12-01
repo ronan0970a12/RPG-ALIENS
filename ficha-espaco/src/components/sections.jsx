@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import Icon from './Icon.jsx';
 import { ATTRS, BARS, CATEGORIES, LISTS, RANKS, adjustBar, catInfo, filterItems, infoFieldsFor, listCounts, makeId, moveItem, newItem, normalizeSheet, pct, setBarMax } from '../lib/sheet.js';
 import { QUICK_DICE, attrExpr, quickExpr } from '../lib/dice.js';
 import { LANGS } from '../lib/translit.js';
@@ -88,11 +89,11 @@ export function Overview({ ctx }) {
       <div className="counters">
         {LISTS.filter((l) => l.key !== 'historico').map((l) => (
           <button type="button" key={l.key} className="counter" onClick={() => goto(l.key)}>
-            <strong>{counts[l.key]}</strong><span>{l.label}</span>
+            <Icon kind="m" name={l.key} size={64} /><strong>{counts[l.key]}</strong><span>{l.label}</span>
           </button>
         ))}
         <button type="button" className="counter" onClick={() => goto('sistema')}>
-          <strong>{d.inventory.length}</strong><span>Inventário</span>
+          <Icon kind="m" name="inventario" size={64} /><strong>{d.inventory.length}</strong><span>Inventário</span>
         </button>
       </div>
 

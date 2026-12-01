@@ -240,3 +240,10 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .chip.rar-chip { color: var(--rc); border-color: var(--rc); }
 .thumb { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; background: #0a0d14; flex: none; } .thumb.tall { width: 44px; height: 62px; } .thumb.ph { display: grid; place-items: center; color: var(--muted); font-weight: 700; }
 .attr-val { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.ic { display: block; flex: none; mix-blend-mode: screen; user-select: none; }
+.drawer button:not(.btn) { display: flex; align-items: center; gap: 12px; }
+.drawer-actions button:not(.btn) { padding: 6px 12px; } .drawer-nav button:not(.btn) { padding: 4px 10px; }
+.drawer-nav .on { box-shadow: 0 0 14px rgba(150, 90, 255, .35); }
+.counter .ic-m { width: 64px; height: 64px; margin-bottom: 2px; }
+.counters { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.drawer-nav .on { background: linear-gradient(135deg, #4a22b8, #7a45f0 60%, #5b2bd6) !important; color: #fff !important; box-shadow: 0 0 16px rgba(138, 77, 255, .45), inset 0 0 0 1px rgba(190, 160, 255, .35); }

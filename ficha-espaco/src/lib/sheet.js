@@ -34,7 +34,7 @@ export const nextRank = (r) => RANKS[Math.min(RANKS.length - 1, Math.max(0, RANK
 
 // Estados atuais (só o mestre adiciona): BUFF (bom) ou DEBUFF (ruim)
 export const EFFECT_TYPES = [{ id: 'buff', label: 'BUFF' }, { id: 'debuff', label: 'DEBUFF' }];
-export const EFFECT_PRESETS = ['Fraqueza', 'Veneno', 'Sangramento', 'Infecção', 'Fúria', 'Paralisia', 'Terror', 'Queimadura'];
+export const EFFECT_PRESETS = ['Fraqueza', 'Veneno', 'Veneno necrosante', 'Envenenado', 'Sangramento', 'Vulnerável', 'Cansaço', 'Fadiga', 'Exaustão', 'Sobrecarga', 'Terror', 'Desespero', 'Infecção', 'Paralisia', 'Queimadura'];
 export const newEffect = ({ type = 'debuff', name = '', desc = '', duration = '' } = {}) => ({ id: makeId(), type, name, desc, duration, source: 'mestre' });
 
 // Dados que só o mestre altera (o servidor desfaz tentativas do player)
@@ -52,7 +52,59 @@ export const stripProtected = (data) => {
 export const sameUnprotected = (a, b) => JSON.stringify(stripProtected(a)) === JSON.stringify(stripProtected(b));
 
 /** Porcentagem inteira (0–100) que o player enxerga no lugar do valor real. */
+/** % com sinal (pode ser 0 ou negativo quando a barra passa de 0; no máximo 100). */
+export const pctSigned = (cur, max) => (max > 0 ? Math.min(100, Math.round((cur / max) * 100)) || 0 : 0);
+export const BAR_MIN = -999999;
 export const pct = (cur, max) => (max > 0 ? Math.max(0, Math.min(100, Math.round((cur / max) * 100))) : 0);
+
+/** Estados visuais especiais de cada barra (a, b, c = 3 últimas imagens). Ativados por DEBUFFs com certos nomes. */
+export const BAR_SPECIALS = {
+  sangue: { a: 'Dano', b: 'Crítico', c: 'Envenenado' },
+  mana: { a: 'Dano', b: 'Crítico', c: 'Envenenado' },
+  insanidade: { a: 'Colapso', b: 'Insanidade', c: 'Desespero' },
+  resistencia: { a: 'Cansado', b: 'Exausto', c: 'Sobrecarga' },
+};
+const SPECIAL_INDEX = { a: 9, b: 10, c: 11 };
+const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// Nome do DEBUFF (sem acento/maiúscula) -> estado especial por barra
+const DEBUFF_RULES = [
+  [/necro|putref|apodrec/, { sangue: 'b' }],
+  [/envenen|veneno|toxic|intoxic/, { sangue: 'c' }],
+  [/vulneravel|sangr|hemorrag|ferid|queima/, { sangue: 'a' }],
+  [/silenc|dren|sugad/, { mana: 'a' }],
+  [/corromp|maldi|amaldic/, { mana: 'c' }],
+  [/colapso/, { insanidade: 'a' }],
+  [/panico|loucur|trauma|alucin/, { insanidade: 'b' }],
+  [/desesper|terror|pavor/, { insanidade: 'c' }],
+  [/cansa|fadiga/, { resistencia: 'a' }],
+  [/exaust|esgot/, { resistencia: 'b' }],
+  [/sobrecarg/, { resistencia: 'c' }],
+];
+const SPECIAL_PRIORITY = ['b', 'c', 'a'];
+/** Qual estado especial ('a'|'b'|'c'|'') uma barra assume pelos DEBUFFs ativos. */
+export function barSpecial(barKey, effects) {
+  const found = new Set();
+  (effects || []).forEach((e) => {
+    if (e?.type !== 'debuff') return;
+    const n = fold(e.name);
+    DEBUFF_RULES.forEach(([re, map]) => { if (map[barKey] && re.test(n)) found.add(map[barKey]); });
+  });
+  return SPECIAL_PRIORITY.find((s) => found.has(s)) || '';
+}
+/** Índice da imagem (0..11): 100, 90, 75, 50, 25, 10, 5, 1, 0 e os 3 especiais. Qualquer valor > 0 nunca mostra "vazio". */
+export function barImageIndex(bar) {
+  if (SPECIAL_INDEX[bar.state]) return SPECIAL_INDEX[bar.state];
+  if (!(bar.cur > 0) || !(bar.max > 0)) return 8;
+  const r = (bar.cur / bar.max) * 100;
+  if (r >= 100) return 0;
+  if (r >= 90) return 1;
+  if (r >= 75) return 2;
+  if (r >= 50) return 3;
+  if (r >= 25) return 4;
+  if (r >= 10) return 5;
+  if (r >= 5) return 6;
+  return 7;
+}
 
 export const INFO_FIELDS = [
   { key: 'name', label: 'Nome', required: true },
@@ -129,7 +181,7 @@ export function normalizeSheet(raw, category = 'humano') {
     const x = r.bars?.[b.key] || {};
     const max = Number.isFinite(+x.max) && +x.max >= 0 ? +x.max : b.max;
     const cur = Number.isFinite(+x.cur) ? +x.cur : b.cur;
-    out.bars[b.key] = { cur: clamp(cur, 0, Math.max(max, 0)), max };
+    out.bars[b.key] = { cur: clamp(cur, BAR_MIN, Math.max(max, 0)), max };
   });
   LISTS.forEach((l) => (out.lists[l.key] = Array.isArray(r.lists?.[l.key]) ? r.lists[l.key] : []));
   ATTRS.forEach((a) => {
@@ -144,11 +196,11 @@ export function normalizeSheet(raw, category = 'humano') {
 
 /** Ajusta uma barra: atual nunca passa de 0..máximo. */
 export function adjustBar(bar, delta) {
-  return { ...bar, cur: clamp(bar.cur + delta, 0, bar.max) };
+  return { ...bar, cur: clamp(bar.cur + delta, BAR_MIN, bar.max) };
 }
 export function setBarMax(bar, max) {
   const m = Math.max(0, Math.floor(max) || 0);
-  return { cur: Math.min(bar.cur, m), max: m };
+  return { ...bar, cur: Math.min(bar.cur, m), max: m };
 }
 
 export function listCounts(sheet) {

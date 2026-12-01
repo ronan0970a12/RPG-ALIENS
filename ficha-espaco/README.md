@@ -72,3 +72,17 @@ tests/                node --test
 **Limite importante:** o jogador não consegue *alterar* os valores reais, mas eles continuam dentro dos dados da própria ficha (o navegador recebe o número; a interface só mostra %). Quem abrir as ferramentas do navegador consegue ver o valor. Esconder de verdade exigiria separar os dados em outra tabela.
 
 **Suposições:** moedas são por ficha; o jogador nunca vê a lista de recompensas de uma carta; recompensa de buff adiciona um estado e a de habilidade adiciona uma skill.
+
+## Imagens das barras
+
+Sangue, Mana, Insanidade e Resistência mostram uma imagem que muda conforme a % (100, 90, 75, 50, 25, 10, 5, 1 e 0). Qualquer valor acima de 0 nunca mostra a imagem vazia. As imagens ficam em `public/bars/` (`<barra>-<0..11>.webp`: 0 a 8 = faixas de %, 9 a 11 = estados especiais).
+Os estados especiais (3 últimas imagens) ligam sozinhos quando o mestre adiciona um **DEBUFF** com certos nomes (só DEBUFF; BUFF não conta; sem diferenciar acento/maiúscula; prevalece o mais grave):
+
+- **Sangue:** Envenenado/Veneno → envenenado; Veneno necrosante/necrótico → crítico; Vulnerável, Sangramento, Ferido, Queimadura → dano.
+- **Mana:** Silêncio/Drenado → dano; Corrupção/Maldição → envenenado.
+- **Insanidade:** Colapso → colapso; Pânico/Loucura/Trauma → insanidade; Desespero/Terror → desespero.
+- **Resistência:** Cansaço/Cansado/Fadiga → cansado; Exaustão/Exausto → exausto; Sobrecarga → sobrecarga.
+
+Ao remover o DEBUFF, a barra volta a seguir só a %. As regras ficam em `DEBUFF_RULES` (`src/lib/sheet.js`).
+
+As barras podem ficar em **0% ou negativas** (o mestre digita ou usa os botões −; o mínimo é -999999; o máximo continua sendo o teto). A porcentagem **sempre continua visível**, inclusive negativa (ex.: -20%), junto com a imagem de estado especial, se houver. A barra colorida fica vazia abaixo de 0.

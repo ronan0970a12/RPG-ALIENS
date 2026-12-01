@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createParty, deleteParty, inviteToParty, leaveParty, listInvitable, listParties, masterDecide, myInvites, partyRoster, pendingNpcs, respondInvite, subscribe } from '../lib/api.js';
-import { BARS, catInfo, pct } from '../lib/sheet.js';
+import { BARS, catInfo, pctSigned } from '../lib/sheet.js';
 import { Btn, Empty, Field } from './ui.jsx';
 import { useToast } from './Toast.jsx';
 
@@ -59,7 +59,7 @@ function PartyView({ party, user, isMaster, onBack, onDeleted }) {
                   <strong>{m.name || 'Sem nome'}</strong>{' '}
                   <span className={`chip st-${tone}`}>{label}</span>{m.is_npc ? <span className="chip">NPC</span> : null}
                   <p className="muted">{[catInfo(m.category).label, m.rank].filter(Boolean).join(' · ')}</p>
-                  {m.bars ? <div className="mini-bars">{BARS.map((b) => <span key={b.key} className={`mb tone-${b.tone}`} title={b.label}>{isMaster ? `${m.bars[b.key]?.cur}/${m.bars[b.key]?.max}` : `${pct(m.bars[b.key]?.cur, m.bars[b.key]?.max)}%`}</span>)}</div> : null}
+                  {m.bars ? <div className="mini-bars">{BARS.map((b) => <span key={b.key} className={`mb tone-${b.tone}`} title={b.label}>{isMaster ? `${m.bars[b.key]?.cur}/${m.bars[b.key]?.max}` : `${pctSigned(m.bars[b.key]?.cur, m.bars[b.key]?.max)}%`}</span>)}</div> : null}
                 </div>
                 {canManage || m.status === 'invited' ? <Btn size="sm" onClick={() => remove(m)} aria-label="Remover da party">✕</Btn> : null}
               </li>

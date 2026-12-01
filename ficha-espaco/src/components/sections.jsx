@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import Icon from './Icon.jsx';
-import { ATTRS, BARS, CATEGORIES, LISTS, RANKS, adjustBar, catInfo, filterItems, infoFieldsFor, listCounts, makeId, moveItem, newItem, normalizeSheet, pct, setBarMax } from '../lib/sheet.js';
+import { ATTRS, BAR_SPECIALS, BARS, CATEGORIES, LISTS, RANKS, adjustBar, barImageIndex, barSpecial, catInfo, filterItems, infoFieldsFor, listCounts, makeId, moveItem, newItem, normalizeSheet, pct, pctSigned, BAR_MIN, setBarMax } from '../lib/sheet.js';
 import { QUICK_DICE, attrExpr, quickExpr } from '../lib/dice.js';
 import { LANGS } from '../lib/translit.js';
 import { canvasToBlob, downloadCanvas, printCanvas } from '../lib/card.js';
@@ -9,24 +9,30 @@ import { useToast } from './Toast.jsx';
 import PhotoBox from './PhotoBox.jsx';
 import CardCanvas, { cardState } from './CardCanvas.jsx';
 
+const BASE = import.meta.env.BASE_URL || '/';
+
 // ---------- barras ----------
 export const STEPS = [-10, -5, -1, 1, 5, 10];
 
-export function BarMeter({ def, bar, compact, pctOnly }) {
-  const p = pct(bar.cur, bar.max);
+export function BarMeter({ def, bar, compact, pctOnly, effects }) {
+  const p = pctSigned(bar.cur, bar.max);
+  const special = barSpecial(def.key, effects);
   return (
-    <div className={`bar tone-${def.tone}${compact ? ' bar-compact' : ''}`}>
-      <div className="bar-top"><span>{def.label}</span><strong>{pctOnly ? `${p}%` : `${bar.cur}/${bar.max}`}</strong></div>
-      <div className="meter" role="meter" aria-label={def.label} aria-valuemin={0} aria-valuemax={pctOnly ? 100 : bar.max} aria-valuenow={pctOnly ? p : bar.cur}><i style={{ width: `${p}%` }} /></div>
+    <div className={`bar bar-img tone-${def.tone}${compact ? ' bar-compact' : ''}`}>
+      <img className="bar-ico" src={`${BASE}bars/${def.key}-${barImageIndex({ ...bar, state: special })}.webp`} alt="" aria-hidden="true" draggable="false" />
+      <div className="bar-body">
+        <div className="bar-top"><span>{def.label}{special ? <em className="bar-state"> · {BAR_SPECIALS[def.key][special]}</em> : null}</span><strong>{pctOnly ? `${p}%` : `${bar.cur}/${bar.max}`}</strong></div>
+        <div className="meter" role="meter" aria-label={def.label} aria-valuemin={0} aria-valuemax={pctOnly ? 100 : bar.max} aria-valuenow={pctOnly ? p : bar.cur}><i style={{ width: `${Math.max(0, p)}%` }} /></div>
+      </div>
     </div>
   );
 }
 
-export function BarControl({ def, bar, canEdit, onChange }) {
+export function BarControl({ def, bar, canEdit, onChange, effects }) {
   const num = (v) => (v === '' ? 0 : Math.floor(Number(v)) || 0);
   return (
     <div className="card bar-card">
-      <BarMeter def={def} bar={bar} />
+      <BarMeter def={def} bar={bar} effects={effects} />
       {canEdit ? (
         <>
           <div className="steps">
@@ -36,7 +42,7 @@ export function BarControl({ def, bar, canEdit, onChange }) {
           </div>
           <div className="row">
             <label className="mini"><span>Atual</span>
-              <input className="input" type="number" min="0" value={bar.cur} onChange={(e) => onChange({ ...bar, cur: Math.min(Math.max(0, num(e.target.value)), bar.max) })} /></label>
+              <input className="input" type="number" value={bar.cur} onChange={(e) => onChange({ ...bar, cur: Math.min(Math.max(BAR_MIN, num(e.target.value)), bar.max) })} /></label>
             <label className="mini"><span>Máximo</span>
               <input className="input" type="number" min="0" value={bar.max} onChange={(e) => onChange(setBarMax(bar, num(e.target.value)))} /></label>
           </div>
@@ -100,7 +106,7 @@ export function Overview({ ctx }) {
       <div className="grid2">
         <div className="card stack-s">
           <h3>Sistema {isMaster ? '' : <small className="muted">(barras em %)</small>}</h3>
-          {BARS.map((b) => <BarMeter key={b.key} def={b} bar={d.bars[b.key]} compact pctOnly={!isMaster} />)}
+          {BARS.map((b) => <BarMeter key={b.key} def={b} bar={d.bars[b.key]} compact pctOnly={!isMaster} effects={d.effects} />)}
           <div className="attr-compact">
             {ATTRS.map((a) => (
               <button type="button" key={a.key} className="attr-pill" disabled={!canEdit} onClick={() => doRoll(attrExpr(a.key))} title={`Rolar 1d20 + ${a.label}`}>

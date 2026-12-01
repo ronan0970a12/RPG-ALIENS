@@ -44,11 +44,11 @@ function StatusTab({ ctx }) {
       </div>
 
       {isMaster ? (
-        <div className="grid2">{BARS.map((b) => <BarControl key={b.key} def={b} bar={d.bars[b.key]} canEdit onChange={setBar(b.key)} />)}</div>
+        <div className="grid2">{BARS.map((b) => <BarControl key={b.key} def={b} bar={d.bars[b.key]} canEdit effects={d.effects} onChange={setBar(b.key)} />)}</div>
       ) : (
         <div className="card stack-s">
           <h3>Status <small className="muted">(em %)</small></h3>
-          <div className="grid2">{BARS.map((b) => <BarMeter key={b.key} def={b} bar={d.bars[b.key]} pctOnly />)}</div>
+          <div className="grid2">{BARS.map((b) => <BarMeter key={b.key} def={b} bar={d.bars[b.key]} pctOnly effects={d.effects} />)}</div>
         </div>
       )}
 

@@ -39,10 +39,10 @@ test('validação: nome obrigatório e raça em Outros', () => {
   s.info.race = 'Y';
   assert.equal(validateSheet(s, 'outros').length, 0);
 });
-test('barras ficam entre 0 e o máximo', () => {
+test('barras não passam do máximo, mas podem ficar negativas', () => {
   let b = { cur: 5, max: 10 };
   assert.equal(adjustBar(b, 99).cur, 10);
-  assert.equal(adjustBar(b, -99).cur, 0);
+  assert.equal(adjustBar(b, -99).cur, -94);
   assert.deepEqual(setBarMax({ cur: 8, max: 10 }, 4), { cur: 4, max: 4 });
 });
 test('normalizeSheet completa o que falta e corrige valores ruins', () => {
@@ -110,4 +110,34 @@ test('skills e talentos nascem com rank F', () => {
   assert.equal(newItem('skills').rank, 'F');
   assert.equal(newItem('talentos').rank, 'F');
   assert.equal('rank' in newItem('equipamentos'), false);
+});
+
+import { barImageIndex, barSpecial, pctSigned } from '../src/lib/sheet.js';
+test('imagem da barra por porcentagem', () => {
+  const t = (cur, max, state) => barImageIndex({ cur, max, state });
+  assert.equal(t(100, 100), 0); assert.equal(t(95, 100), 1); assert.equal(t(75, 100), 2); assert.equal(t(50, 100), 3);
+  assert.equal(t(25, 100), 4); assert.equal(t(10, 100), 5); assert.equal(t(5, 100), 6); assert.equal(t(1, 100), 7);
+  assert.equal(t(1, 1000), 7, 'qualquer valor > 0 nunca mostra vazio'); assert.equal(t(0, 100), 8); assert.equal(t(0, 0), 8);
+  assert.equal(t(50, 100, 'b'), 10); assert.equal(t(0, 100, 'c'), 11); assert.equal(t(50, 100, 'x'), 3);
+});
+
+test('DEBUFFs ativam estados especiais das barras', () => {
+  const d = (name, type = 'debuff') => ({ type, name });
+  assert.equal(barSpecial('resistencia', [d('Cansaço')]), 'a');
+  assert.equal(barSpecial('resistencia', [d('Fadiga'), d('Exaustão')]), 'b');
+  assert.equal(barSpecial('resistencia', [d('Sobrecarga')]), 'c');
+  assert.equal(barSpecial('sangue', [d('Envenenado')]), 'c');
+  assert.equal(barSpecial('sangue', [d('Veneno necrozante')]), 'b');
+  assert.equal(barSpecial('sangue', [d('Vulnerável')]), 'a');
+  assert.equal(barSpecial('insanidade', [d('Desespero')]), 'c');
+  assert.equal(barSpecial('sangue', [d('Veneno', 'buff')]), '', 'BUFF não ativa');
+  assert.equal(barSpecial('mana', [d('Veneno')]), '');
+  assert.equal(barSpecial('sangue', []), ''); assert.equal(barSpecial('sangue', undefined), '');
+});
+
+test('porcentagem com sinal: 0% e negativo continuam aparecendo', () => {
+  assert.equal(pctSigned(500, 1000), 50); assert.equal(pctSigned(0, 100), 0); assert.equal(pctSigned(-25, 100), -25);
+  assert.equal(pctSigned(-1, 1000), 0, 'sem "-0"'); assert.equal(pctSigned(5, 0), 0);
+  assert.equal(barImageIndex({ cur: -20, max: 100 }), 8);
+  assert.equal(barImageIndex({ cur: -20, max: 100, state: 'b' }), 10);
 });

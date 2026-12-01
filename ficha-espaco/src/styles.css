@@ -247,3 +247,10 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .counter .ic-m { width: 64px; height: 64px; margin-bottom: 2px; }
 .counters { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
 .drawer-nav .on { background: linear-gradient(135deg, #4a22b8, #7a45f0 60%, #5b2bd6) !important; color: #fff !important; box-shadow: 0 0 16px rgba(138, 77, 255, .45), inset 0 0 0 1px rgba(190, 160, 255, .35); }
+.bar-img { display: flex; align-items: center; gap: 12px; }
+.bar-body { flex: 1; min-width: 0; }
+.bar-ico { height: 76px; width: auto; flex: none; border-radius: 12px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .08); image-rendering: auto; }
+.bar-compact .bar-ico { height: 56px; border-radius: 10px; }
+.bar-state { font-style: normal; color: var(--muted); font-size: .8rem; }
+.bar-ico { width: 104px; height: 76px; object-fit: contain; background: rgba(0, 0, 0, .25); }
+.bar-compact .bar-ico { width: 76px; height: 56px; }

@@ -19,7 +19,7 @@ export function BarMeter({ def, bar, compact, pctOnly, effects }) {
   const special = barSpecial(def.key, effects);
   return (
     <div className={`bar bar-img tone-${def.tone}${compact ? ' bar-compact' : ''}`}>
-      <img className="bar-ico" src={`${BASE}bars/${def.key}-${barImageIndex({ ...bar, state: special })}.webp`} alt="" aria-hidden="true" draggable="false" />
+      <img className="bar-ico" src={`${BASE}bars/${def.key}-${barImageIndex({ ...bar, state: special }, def.inverted)}.webp`} alt="" aria-hidden="true" draggable="false" />
       <div className="bar-body">
         <div className="bar-top"><span>{def.label}{special ? <em className="bar-state"> · {BAR_SPECIALS[def.key][special]}</em> : null}</span><strong>{pctOnly ? `${p}%` : `${bar.cur}/${bar.max}`}</strong></div>
         <div className="meter" role="meter" aria-label={def.label} aria-valuemin={0} aria-valuemax={pctOnly ? 100 : bar.max} aria-valuenow={pctOnly ? p : bar.cur}><i style={{ width: `${Math.max(0, p)}%` }} /></div>

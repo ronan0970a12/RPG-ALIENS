@@ -141,3 +141,10 @@ test('porcentagem com sinal: 0% e negativo continuam aparecendo', () => {
   assert.equal(barImageIndex({ cur: -20, max: 100 }), 8);
   assert.equal(barImageIndex({ cur: -20, max: 100, state: 'b' }), 10);
 });
+
+test('insanidade é invertida: 0 = imagem cheia, máximo = imagem vazia', () => {
+  const t = (cur, state) => barImageIndex({ cur, max: 100, state }, true);
+  assert.equal(t(0), 0); assert.equal(t(-20), 0); assert.equal(t(10), 1); assert.equal(t(25), 2); assert.equal(t(50), 3);
+  assert.equal(t(75), 4); assert.equal(t(90), 5); assert.equal(t(95), 6); assert.equal(t(99), 7); assert.equal(t(100), 8);
+  assert.equal(t(100, 'a'), 9, 'estado especial continua valendo');
+});

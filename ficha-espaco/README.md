@@ -86,3 +86,5 @@ Os estados especiais (3 últimas imagens) ligam sozinhos quando o mestre adicion
 Ao remover o DEBUFF, a barra volta a seguir só a %. As regras ficam em `DEBUFF_RULES` (`src/lib/sheet.js`).
 
 As barras podem ficar em **0% ou negativas** (o mestre digita ou usa os botões −; o mínimo é -999999; o máximo continua sendo o teto). A porcentagem **sempre continua visível**, inclusive negativa (ex.: -20%), junto com a imagem de estado especial, se houver. A barra colorida fica vazia abaixo de 0.
+
+**Insanidade é invertida:** em 0% a imagem é a "cheia" (bom) e em 100% é a "vazia" (ruim); a porcentagem exibida continua sendo a de insanidade (0% = são, 100% = insano). Os estados especiais por debuff valem em qualquer valor.

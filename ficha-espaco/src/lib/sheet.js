@@ -11,7 +11,7 @@ export const catInfo = (id) => CATEGORIES.find((c) => c.id === id) || CATEGORIES
 
 // Ordem pedida: Insanidade, Sangue, Mana, Resistência
 export const BARS = [
-  { key: 'insanidade', label: 'Insanidade', cur: 0, max: 100, tone: 'madness' },
+  { key: 'insanidade', label: 'Insanidade', cur: 0, max: 100, tone: 'madness', inverted: true },
   { key: 'sangue', label: 'Sangue', cur: 30, max: 30, tone: 'blood' },
   { key: 'mana', label: 'Mana', cur: 10, max: 10, tone: 'mana' },
   { key: 'resistencia', label: 'Resistência', cur: 15, max: 15, tone: 'res' },
@@ -92,10 +92,12 @@ export function barSpecial(barKey, effects) {
   return SPECIAL_PRIORITY.find((s) => found.has(s)) || '';
 }
 /** Índice da imagem (0..11): 100, 90, 75, 50, 25, 10, 5, 1, 0 e os 3 especiais. Qualquer valor > 0 nunca mostra "vazio". */
-export function barImageIndex(bar) {
+export function barImageIndex(bar, inverted = false) {
   if (SPECIAL_INDEX[bar.state]) return SPECIAL_INDEX[bar.state];
-  if (!(bar.cur > 0) || !(bar.max > 0)) return 8;
-  const r = (bar.cur / bar.max) * 100;
+  // Barra invertida (Insanidade): 0 é bom (imagem "cheia"), no máximo é ruim (imagem "vazia")
+  const cur = inverted ? bar.max - bar.cur : bar.cur;
+  if (!(cur > 0) || !(bar.max > 0)) return 8;
+  const r = (cur / bar.max) * 100;
   if (r >= 100) return 0;
   if (r >= 90) return 1;
   if (r >= 75) return 2;

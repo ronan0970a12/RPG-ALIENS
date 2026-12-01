@@ -1,4 +1,5 @@
 // Regras da ficha: categorias, campos, barras, listas e valores padrão.
+import { EFFECT_CATALOG } from './effects.js';
 import { ATTR_KEYS } from './dice.js';
 
 export const CATEGORIES = [
@@ -34,7 +35,7 @@ export const nextRank = (r) => RANKS[Math.min(RANKS.length - 1, Math.max(0, RANK
 
 // Estados atuais (só o mestre adiciona): BUFF (bom) ou DEBUFF (ruim)
 export const EFFECT_TYPES = [{ id: 'buff', label: 'BUFF' }, { id: 'debuff', label: 'DEBUFF' }];
-export const EFFECT_PRESETS = ['Fraqueza', 'Veneno', 'Veneno necrosante', 'Envenenado', 'Sangramento', 'Vulnerável', 'Cansaço', 'Fadiga', 'Exaustão', 'Sobrecarga', 'Terror', 'Desespero', 'Infecção', 'Paralisia', 'Queimadura'];
+export const EFFECT_PRESETS = [...new Set([...EFFECT_CATALOG.map((c) => c[1]), 'Envenenado', 'Cansaço', 'Fadiga', 'Exaustão', 'Sobrecarga', 'Terror', 'Desespero'])];
 export const newEffect = ({ type = 'debuff', name = '', desc = '', duration = '' } = {}) => ({ id: makeId(), type, name, desc, duration, source: 'mestre' });
 
 // Dados que só o mestre altera (o servidor desfaz tentativas do player)
@@ -57,43 +58,74 @@ export const pctSigned = (cur, max) => (max > 0 ? Math.min(100, Math.round((cur 
 export const BAR_MIN = -999999;
 export const pct = (cur, max) => (max > 0 ? Math.max(0, Math.min(100, Math.round((cur / max) * 100))) : 0);
 
-/** Estados visuais especiais de cada barra (a, b, c = 3 últimas imagens). Ativados por DEBUFFs com certos nomes. */
+/** Estados visuais especiais de cada barra (letras a, b, c… = imagens 9, 10, 11… em public/bars). Ativados por DEBUFFs com certos nomes. */
 export const BAR_SPECIALS = {
-  sangue: { a: 'Sangramento', b: 'Veneno necrosante', c: 'Veneno', d: 'Vulnerável', e: 'Infecção' },
-  mana: { a: 'Dano', b: 'Crítico', c: 'Envenenado' },
-  insanidade: { a: 'Colapso', b: 'Insanidade', c: 'Desespero', d: 'Terror' },
-  resistencia: { a: 'Cansaço', b: 'Exaustão', c: 'Sobrecarga', d: 'Fadiga', e: 'Fraqueza', f: 'Paralisia' },
+  sangue: { a: 'Sangramento', b: 'Veneno necrosante', c: 'Veneno', d: 'Vulnerável', e: 'Infecção', f: 'Queimadura', g: 'Hemorragia', h: 'Derretimento', i: 'Sangue quente' },
+  mana: { a: 'Silêncio', b: 'Crítico', c: 'Corrupção', d: 'Mana drenada' },
+  insanidade: { a: 'Colapso', b: 'Insanidade', c: 'Desespero', d: 'Terror', e: 'Ganho de insanidade', f: 'Alucinação' },
+  resistencia: { a: 'Cansaço', b: 'Exaustão', c: 'Sobrecarga', d: 'Fadiga', e: 'Fraqueza', f: 'Paralisia', g: 'Lentidão', h: 'Atordoado', i: 'Sono', j: 'Calor extremo', k: 'Cegueira' },
 };
-// letra do estado -> número do arquivo public/bars/<barra>-<n>.webp
-const SPECIAL_INDEX = { a: 9, b: 10, c: 11, d: 12, e: 13, f: 14 };
+// letra do estado -> número do arquivo public/bars/<barra>-<n>.webp (a = 9, b = 10, …)
+const SPECIAL_INDEX = Object.fromEntries([...'abcdefghijk'].map((l, i) => [l, 9 + i]));
 const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 // Nome do DEBUFF (sem acento/maiúscula) -> estado especial por barra
 const DEBUFF_RULES = [
   [/necro|putref|apodrec/, { sangue: 'b' }],
   [/envenen|veneno|toxic|intoxic/, { sangue: 'c' }],
   [/infec/, { sangue: 'e' }],
-  [/vulneravel/, { sangue: 'd' }],
-  [/sangr|hemorrag|ferid|queima/, { sangue: 'a' }],
-  [/silenc|dren|sugad/, { mana: 'a' }],
-  [/corromp|maldi|amaldic/, { mana: 'c' }],
+  [/vulneravel|vulnerabilidade/, { sangue: 'd' }],
+  [/sangr|ferid/, { sangue: 'a' }],
+  [/hemorrag/, { sangue: 'g' }],
+  [/queima|\bchamas?\b|flame|incend|fogo/, { sangue: 'f' }],
+  [/derret/, { sangue: 'h' }],
+  [/sangue quente|febre/, { sangue: 'i' }],
+  [/silenc/, { mana: 'a' }],
+  [/corrup|corromp|maldi|amaldic/, { mana: 'c' }],
+  [/dren|sugad|diminuicao de mana/, { mana: 'd' }],
   [/colapso/, { insanidade: 'a' }],
-  [/panico|loucur|trauma|alucin/, { insanidade: 'b' }],
+  [/panico|loucur|trauma/, { insanidade: 'b' }],
   [/desesper|pavor/, { insanidade: 'c' }],
   [/terror/, { insanidade: 'd' }],
+  [/insanidade/, { insanidade: 'e' }],
+  [/alucin|paranoi/, { insanidade: 'f' }],
   [/cansa/, { resistencia: 'a' }],
   [/exaust|esgot/, { resistencia: 'b' }],
   [/sobrecarg/, { resistencia: 'c' }],
   [/fadiga/, { resistencia: 'd' }],
   [/fraquez/, { resistencia: 'e' }],
   [/paralis/, { resistencia: 'f' }],
+  [/lentid|lento/, { resistencia: 'g' }],
+  [/atordo/, { resistencia: 'h' }],
+  [/\bsono\b|sonolen|dorm|zzz/, { resistencia: 'i' }],
+  [/calor|superaquec|hipertermia|insolac/, { resistencia: 'j' }],
+  [/cegueir|cerqueir|\bcego\b/, { resistencia: 'k' }],
 ];
 // Se houver mais de um DEBUFF na mesma barra, vale o primeiro desta lista (do mais grave ao menos grave)
 const SPECIAL_PRIORITY = {
-  sangue: ['b', 'c', 'e', 'a', 'd'],
-  mana: ['b', 'c', 'a'],
-  insanidade: ['b', 'd', 'c', 'a'],
-  resistencia: ['f', 'b', 'c', 'e', 'd', 'a'],
+  sangue: ['b', 'h', 'c', 'g', 'e', 'f', 'i', 'a', 'd'],
+  mana: ['b', 'c', 'a', 'd'],
+  insanidade: ['b', 'd', 'c', 'a', 'e', 'f'],
+  resistencia: ['f', 'b', 'c', 'h', 'k', 'j', 'i', 'e', 'd', 'g', 'a'],
 };
+// Gravidade de cada estado (1 leve, 2 média, 3 grave; sem número = 1). Um BUFF só "segura" a barra se for MAIOR que a gravidade.
+const SPECIAL_SEVERITY = {
+  sangue: { a: 1, d: 1, f: 1, i: 1, c: 2, e: 2, g: 2, b: 3, h: 3 },
+  mana: { d: 1, a: 2, c: 3 },
+  insanidade: { f: 1, b: 2, e: 2, a: 3, c: 3, d: 3 },
+  resistencia: { a: 1, d: 1, g: 1, e: 2, h: 2, i: 2, j: 2, k: 2, b: 3, c: 3, f: 3 },
+};
+// BUFF (nome sem acento/maiúscula) -> força por barra. Se a força for maior que a do DEBUFF, a barra mantém a imagem normal (o BUFF prevalece).
+const BUFF_RULES = [
+  [/regeneracao de sangue menor/, { sangue: 1 }],
+  [/regeneracao de sangue/, { sangue: 2 }],
+  [/aumento de sangue|buff de saude/, { sangue: 2 }],
+  [/regeneracao de mana menor/, { mana: 1 }],
+  [/regeneracao de mana/, { mana: 2 }],
+  [/aumento de mana|buff de mana/, { mana: 2 }],
+  [/regeneracao de resistencia/, { resistencia: 2 }],
+  [/aumento de resistencia|buff (de )?resistencia/, { resistencia: 2 }],
+  [/perda de insanidade|buff mental/, { insanidade: 2 }],
+];
 /** Qual estado especial ('a'|'b'|'c'|'') uma barra assume pelos DEBUFFs ativos. */
 /** Com DEBUFF de Desespero/Terror/Pavor o jogador só enxerga a % da Mana (só visual: o mestre vê tudo e os valores reais não mudam). */
 export const FEAR_RE = /desesper|terror|pavor/;
@@ -102,14 +134,21 @@ export const barHidden = (barKey, effects) => barKey !== 'mana' && fearActive(ef
 
 export function barSpecial(barKey, effects) {
   const found = new Set();
+  let boost = 0;
   (effects || []).forEach((e) => {
+    const n = fold(e?.name);
+    if (e?.type === 'buff') {
+      const r = BUFF_RULES.find(([re]) => re.test(n));
+      if (r && r[1][barKey]) boost = Math.max(boost, r[1][barKey]);
+      return;
+    }
     if (e?.type !== 'debuff') return;
-    const n = fold(e.name);
     DEBUFF_RULES.forEach(([re, map]) => { if (map[barKey] && re.test(n)) found.add(map[barKey]); });
   });
-  return (SPECIAL_PRIORITY[barKey] || ['b', 'c', 'a']).find((s) => found.has(s)) || '';
+  const sev = SPECIAL_SEVERITY[barKey] || {};
+  return (SPECIAL_PRIORITY[barKey] || ['b', 'c', 'a']).find((st) => found.has(st) && (sev[st] || 1) >= boost) || '';
 }
-/** Índice da imagem (0..14): 100, 90, 75, 50, 25, 10, 5, 1, 0 (0 a 8) e os especiais por DEBUFF (9 a 14). Qualquer valor > 0 nunca mostra "vazio". */
+/** Índice da imagem (0..19): 100, 90, 75, 50, 25, 10, 5, 1, 0 (0 a 8) e os especiais por DEBUFF (9 a 19). Qualquer valor > 0 nunca mostra "vazio". */
 export function barImageIndex(bar, inverted = false) {
   if (SPECIAL_INDEX[bar.state]) return SPECIAL_INDEX[bar.state];
   // Barra invertida (Insanidade): 0 é bom (imagem "cheia"), no máximo é ruim (imagem "vazia")

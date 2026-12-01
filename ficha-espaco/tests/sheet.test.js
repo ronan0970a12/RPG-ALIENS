@@ -176,3 +176,49 @@ test('ícones de estados: nome -> imagem existente', () => {
   assert.equal(new Set(EFFECT_CATALOG.map((c) => c[0])).size, EFFECT_CATALOG.length, 'ids únicos');
   for (const [id] of EFFECT_CATALOG) assert.ok(existsSync(new URL(`../public/fx/${id}.webp`, import.meta.url)), id);
 });
+
+test('barras: imagens novas por DEBUFF', () => {
+  const d = (name) => ({ type: 'debuff', name });
+  assert.equal(barSpecial('sangue', [d('Queimadura')]), 'f');
+  assert.equal(barSpecial('sangue', [d('Chamas')]), 'f');
+  assert.equal(barSpecial('sangue', [d('Hemorragia')]), 'g');
+  assert.equal(barSpecial('sangue', [d('Derretimento')]), 'h');
+  assert.equal(barSpecial('sangue', [d('Sangue quente')]), 'i');
+  assert.equal(barSpecial('mana', [d('Silêncio')]), 'a');
+  assert.equal(barSpecial('mana', [d('Corrupção')]), 'c');
+  assert.equal(barSpecial('mana', [d('Mana drenada')]), 'd');
+  assert.equal(barSpecial('mana', [d('Diminuição de mana')]), 'd');
+  assert.equal(barSpecial('resistencia', [d('Lentidão')]), 'g');
+  assert.equal(barSpecial('resistencia', [d('Atordoado')]), 'h');
+  assert.equal(barSpecial('resistencia', [d('Sono')]), 'i');
+  assert.equal(barSpecial('resistencia', [d('Calor extremo')]), 'j');
+  assert.equal(barSpecial('resistencia', [d('Cegueira')]), 'k');
+  assert.equal(barSpecial('insanidade', [d('Ganho de insanidade')]), 'e');
+  assert.equal(barSpecial('insanidade', [d('Alucinação')]), 'f');
+  assert.equal(barImageIndex({ cur: 50, max: 100, state: 'k' }), 19);
+});
+
+test('barras: BUFF maior que o DEBUFF mantém a barra normal', () => {
+  const d = (name) => ({ type: 'debuff', name });
+  const b = (name) => ({ type: 'buff', name });
+  assert.equal(barSpecial('sangue', [d('Sangramento'), b('Regeneração de sangue')]), '', 'regeneração > sangramento');
+  assert.equal(barSpecial('sangue', [d('Sangramento'), b('Regeneração de sangue menor')]), 'a', 'regeneração menor não vence');
+  assert.equal(barSpecial('sangue', [d('Hemorragia'), b('Regeneração de sangue')]), 'g', 'empate: o DEBUFF continua');
+  assert.equal(barSpecial('sangue', [d('Veneno necrosante'), b('Regeneração de sangue')]), 'b', 'DEBUFF grave continua');
+  assert.equal(barSpecial('sangue', [d('Hemorragia'), d('Sangramento'), b('Regeneração de sangue')]), 'g', 'só some o que o BUFF supera');
+  assert.equal(barSpecial('mana', [d('Mana drenada'), b('Regeneração de mana')]), '');
+  assert.equal(barSpecial('resistencia', [d('Cansaço'), b('Aumento de resistência')]), '');
+  assert.equal(barSpecial('resistencia', [d('Cansaço'), b('Regeneração de sangue')]), 'a', 'BUFF de outra barra não conta');
+});
+
+test('nomes dos estados: sem erros de português conhecidos', () => {
+  const names = EFFECT_CATALOG.map((c) => c[1]);
+  for (const ruim of ['Buff Drogas', 'Buff Resistência', 'Spike', 'Veneno Necrótico', 'Regeneração de Mana']) assert.ok(!names.includes(ruim), ruim);
+  for (const bom of ['Buff de drogas', 'Buff de resistência', 'Espinhos', 'Veneno necrótico', 'Regeneração de mana', 'Corrupção', 'Cegueira']) assert.ok(names.includes(bom), bom);
+});
+
+test('"Cerqueira" (erro de digitação) vale como Cegueira', () => {
+  assert.equal(barSpecial('resistencia', [{ type: 'debuff', name: 'Cerqueira' }]), 'k');
+  assert.equal(effectIcon('Cerqueira'), 'cegueira');
+  assert.ok(!EFFECT_CATALOG.some((c) => c[1] === 'Cerqueira'));
+});

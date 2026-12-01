@@ -75,15 +75,17 @@ tests/                node --test
 
 ## Imagens das barras
 
-Sangue, Mana, Insanidade e Resistência mostram uma imagem que muda conforme a % (100, 90, 75, 50, 25, 10, 5, 1 e 0). Qualquer valor acima de 0 nunca mostra a imagem vazia. As imagens ficam em `public/bars/` (`<barra>-<0..14>.webp`: 0 a 8 = faixas de %, 9 a 14 = estados especiais por DEBUFF).
+Sangue, Mana, Insanidade e Resistência mostram uma imagem que muda conforme a % (100, 90, 75, 50, 25, 10, 5, 1 e 0). Qualquer valor acima de 0 nunca mostra a imagem vazia. As imagens ficam em `public/bars/` (`<barra>-<0..19>.webp`: 0 a 8 = faixas de %, 9 a 19 = estados especiais por DEBUFF).
 Os estados especiais ligam sozinhos quando o mestre adiciona um **DEBUFF** com certos nomes (só DEBUFF; BUFF não conta; sem diferenciar acento/maiúscula; prevalece o mais grave):
 
-- **Sangue:** Veneno/Envenenado → veneno; Veneno necrosante/necrótico → veneno necrosante; Infecção → infecção; Sangramento, Ferido, Queimadura → sangramento; Vulnerável → vulnerável.
-- **Mana:** Silêncio/Drenado → dano; Corrupção/Maldição → envenenado.
-- **Insanidade:** Colapso → colapso; Pânico/Loucura/Trauma → insanidade; Desespero/Pavor → desespero; Terror → terror.
-- **Resistência:** Cansaço → cansaço; Exaustão → exaustão; Sobrecarga → sobrecarga; Fadiga → fadiga; Fraqueza → fraqueza; Paralisia → paralisia.
+- **Sangue:** Sangramento/Ferido → sangramento; Queimadura/Chamas → queimadura; Hemorragia → hemorragia; Derretimento → derretimento; Sangue quente/Febre → sangue quente; Veneno/Envenenado → veneno; Veneno necrosante/necrótico → veneno necrosante; Infecção → infecção; Vulnerável/Vulnerabilidade → vulnerável.
+- **Mana:** Silêncio → silêncio; Corrupção/Maldição → corrupção; Mana drenada/Diminuição de mana/Drenado → mana drenada.
+- **Insanidade:** Colapso → colapso; Pânico/Loucura/Trauma → insanidade; Desespero/Pavor → desespero; Terror → terror; Ganho de insanidade → ganho de insanidade; Alucinação/Paranoia → alucinação.
+- **Resistência:** Cansaço, Exaustão, Sobrecarga, Fadiga, Fraqueza, Paralisia (cada um com a sua), Lentidão, Atordoado, Sono, Calor/Calor extremo, Cegueira.
 
-Com mais de um DEBUFF na mesma barra, vale o mais grave (ordem em `SPECIAL_PRIORITY`, `src/lib/sheet.js`). Cada estado é uma letra (a, b, c, d, e, f) que aponta para o arquivo 9, 10, 11, 12, 13, 14 da barra.
+Com mais de um DEBUFF na mesma barra, vale o mais grave (ordem em `SPECIAL_PRIORITY`, `src/lib/sheet.js`). Cada estado é uma letra (a, b, c… k) que aponta para o arquivo 9, 10, 11… 19 da barra.
+
+**BUFF maior que o DEBUFF:** cada DEBUFF tem uma gravidade (1 leve, 2 média, 3 grave; `SPECIAL_SEVERITY`) e cada BUFF uma força por barra (`BUFF_RULES`). Se a força do BUFF for **maior** que a gravidade do DEBUFF, a barra mantém a imagem normal (o BUFF prevalece); empate ou menor, o DEBUFF continua. Ex.: *Regeneração de sangue* (2) vence *Sangramento* (1), mas não *Hemorragia* (2) nem *Veneno necrosante* (3); *Regeneração de sangue menor* (1) não vence nem o Sangramento. BUFFs que contam: Regeneração de sangue/mana/resistência (e "menor"), Aumento de sangue/mana/resistência, Buff de saúde/mana/resistência (Sangue, Mana e Resistência) e Perda de insanidade/Buff mental (Insanidade). BUFF de uma barra não afeta as outras.
 
 Ao remover o DEBUFF, a barra volta a seguir só a %. As regras ficam em `DEBUFF_RULES` (`src/lib/sheet.js`).
 
@@ -97,5 +99,5 @@ As barras podem ficar em **0% ou negativas** (o mestre digita ou usa os botões 
 
 ## Ícones de BUFF/DEBUFF
 
-Os estados (Estado atual) mostram um ícone ao lado do nome, escolhido automaticamente pelo **nome** (sem acento/maiúscula): Veneno, Envenenado, Veneno necrosante/necrótico, Sangramento, Hemorragia, Queimadura, Chamas, Infecção, Fraqueza, Vulnerável, Paralisia, Silêncio, Atordoado, Lentidão, Calor, Sobrecarregado, Derretimento, Furtividade, Sono, Cerqueira, Adrenalina, Sorte, Leveza, Buff de Força/Defesa/Crítico/Mental/Resistência/Agilidade, Aumento de dano físico etc. (69 ícones em `public/fx/`). Sem ícone correspondente, aparece ▲/▼ como antes.
+Os estados (Estado atual) mostram um ícone ao lado do nome, escolhido automaticamente pelo **nome** (sem acento/maiúscula): Veneno, Envenenado, Veneno necrosante/necrótico, Sangramento, Hemorragia, Queimadura, Chamas, Infecção, Fraqueza, Vulnerável, Paralisia, Silêncio, Atordoado, Lentidão, Calor, Sobrecarregado, Derretimento, Furtividade, Sono, Cegueira, Adrenalina, Sorte, Leveza, Buff de Força/Defesa/Crítico/Mental/Resistência/Agilidade, Aumento de dano físico etc. (69 ícones em `public/fx/`). Sem ícone correspondente, aparece ▲/▼ como antes.
 Para o mestre, **Escolher por ícone** (em Sistema → Status) lista todos: clicar preenche nome e tipo (BUFF/DEBUFF). A lista e as palavras-chave ficam em `src/lib/effects.js`. Os ícones são independentes das imagens das barras (que continuam trocando por DEBUFF).

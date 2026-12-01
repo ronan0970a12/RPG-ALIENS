@@ -1,6 +1,6 @@
 // Service worker: guarda o "esqueleto" do app para abrir offline (a ficha em cache fica só para leitura).
-const VERSION = 'ficha-espaco-v2';
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/banner.jpg', '/space-poster.jpg', '/icons/icon-192.png'];
+const VERSION = 'ficha-espaco-v4';
+const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/banner.jpg', '/space-poster.jpg', '/icons/icon-192.png', '/icons/favicon-32.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

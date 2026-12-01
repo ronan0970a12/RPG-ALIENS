@@ -128,7 +128,14 @@ test('DEBUFFs ativam estados especiais das barras', () => {
   assert.equal(barSpecial('resistencia', [d('Sobrecarga')]), 'c');
   assert.equal(barSpecial('sangue', [d('Envenenado')]), 'c');
   assert.equal(barSpecial('sangue', [d('Veneno necrozante')]), 'b');
-  assert.equal(barSpecial('sangue', [d('Vulnerável')]), 'a');
+  assert.equal(barSpecial('sangue', [d('Vulnerável')]), 'd');
+  assert.equal(barSpecial('sangue', [d('Sangramento')]), 'a');
+  assert.equal(barSpecial('sangue', [d('Infecção')]), 'e');
+  assert.equal(barSpecial('sangue', [d('Vulnerável'), d('Veneno')]), 'c', 'o mais grave prevalece');
+  assert.equal(barSpecial('resistencia', [d('Fadiga')]), 'd');
+  assert.equal(barSpecial('resistencia', [d('Fraqueza')]), 'e');
+  assert.equal(barSpecial('resistencia', [d('Paralisia'), d('Exaustão')]), 'f');
+  assert.equal(barSpecial('insanidade', [d('Terror')]), 'd');
   assert.equal(barSpecial('insanidade', [d('Desespero')]), 'c');
   assert.equal(barSpecial('sangue', [d('Veneno', 'buff')]), '', 'BUFF não ativa');
   assert.equal(barSpecial('mana', [d('Veneno')]), '');
@@ -140,6 +147,7 @@ test('porcentagem com sinal: 0% e negativo continuam aparecendo', () => {
   assert.equal(pctSigned(-1, 1000), 0, 'sem "-0"'); assert.equal(pctSigned(5, 0), 0);
   assert.equal(barImageIndex({ cur: -20, max: 100 }), 8);
   assert.equal(barImageIndex({ cur: -20, max: 100, state: 'b' }), 10);
+  assert.equal(barImageIndex({ cur: 50, max: 100, state: 'f' }), 14);
 });
 
 test('insanidade é invertida: 0 = imagem cheia, máximo = imagem vazia', () => {
@@ -155,4 +163,16 @@ test('Desespero/Terror: jogador só enxerga a % da Mana', () => {
   assert.equal(barHidden('resistencia', fx('Pavor')), true); assert.equal(barHidden('mana', fx('Terror')), false);
   assert.equal(barHidden('sangue', fx('Terror', 'buff')), false); assert.equal(barHidden('sangue', fx('Veneno')), false);
   assert.equal(fearActive([]), false); assert.equal(fearActive(undefined), false);
+});
+
+import { effectIcon, EFFECT_CATALOG } from '../src/lib/effects.js';
+import { existsSync } from 'node:fs';
+test('ícones de estados: nome -> imagem existente', () => {
+  assert.equal(effectIcon('Veneno'), 'veneno'); assert.equal(effectIcon('Envenenado'), 'veneno');
+  assert.equal(effectIcon('veneno necrozante'), 'veneno-necrotico'); assert.equal(effectIcon('Paralisia'), 'paralisia');
+  assert.equal(effectIcon('Sangramento'), 'sangramento'); assert.equal(effectIcon('Buff de Força'), 'buff-forca');
+  assert.equal(effectIcon('Aumento de dano físico'), 'dano-fisico-mais'); assert.equal(effectIcon('Exaustão'), '');
+  assert.equal(effectIcon(''), '');
+  assert.equal(new Set(EFFECT_CATALOG.map((c) => c[0])).size, EFFECT_CATALOG.length, 'ids únicos');
+  for (const [id] of EFFECT_CATALOG) assert.ok(existsSync(new URL(`../public/fx/${id}.webp`, import.meta.url)), id);
 });

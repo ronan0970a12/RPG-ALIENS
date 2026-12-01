@@ -257,3 +257,11 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .photo-res { display: block; margin-top: 6px; color: var(--muted); font-size: .78rem; } .photo-res strong { color: var(--text); font-weight: 600; }
 .bar-veil { display: grid; place-items: center; font-size: 1.8rem; color: var(--muted); background: repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 6px, transparent 6px 12px), rgba(0,0,0,.35); }
 .bar-veiled .bar-top strong { color: var(--muted); letter-spacing: .08em; }
+
+.fx-ico { width: 20px; height: 20px; margin-right: 4px; border-radius: 4px; vertical-align: -5px; image-rendering: pixelated; flex: none; }
+.fx-picker summary { cursor: pointer; color: var(--accent-2); font-weight: 600; font-size: .9rem; padding: 4px 0; }
+.fx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; max-height: 220px; overflow: auto; padding: 6px 0; }
+.fx-pick { background: rgba(0, 0, 0, .3); border: 1px solid var(--line); border-radius: 10px; padding: 3px; cursor: pointer; display: grid; place-items: center; }
+.fx-pick img { image-rendering: pixelated; border-radius: 6px; }
+.fx-pick.fx-buff:hover, .fx-pick.fx-buff.on { border-color: rgba(61, 220, 151, .8); } .fx-pick.fx-debuff:hover, .fx-pick.fx-debuff.on { border-color: rgba(255, 77, 94, .8); }
+.fx-pick.on { box-shadow: 0 0 0 2px rgba(255, 255, 255, .25); }

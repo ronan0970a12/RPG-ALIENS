@@ -59,28 +59,41 @@ export const pct = (cur, max) => (max > 0 ? Math.max(0, Math.min(100, Math.round
 
 /** Estados visuais especiais de cada barra (a, b, c = 3 últimas imagens). Ativados por DEBUFFs com certos nomes. */
 export const BAR_SPECIALS = {
-  sangue: { a: 'Dano', b: 'Crítico', c: 'Envenenado' },
+  sangue: { a: 'Sangramento', b: 'Veneno necrosante', c: 'Veneno', d: 'Vulnerável', e: 'Infecção' },
   mana: { a: 'Dano', b: 'Crítico', c: 'Envenenado' },
-  insanidade: { a: 'Colapso', b: 'Insanidade', c: 'Desespero' },
-  resistencia: { a: 'Cansado', b: 'Exausto', c: 'Sobrecarga' },
+  insanidade: { a: 'Colapso', b: 'Insanidade', c: 'Desespero', d: 'Terror' },
+  resistencia: { a: 'Cansaço', b: 'Exaustão', c: 'Sobrecarga', d: 'Fadiga', e: 'Fraqueza', f: 'Paralisia' },
 };
-const SPECIAL_INDEX = { a: 9, b: 10, c: 11 };
+// letra do estado -> número do arquivo public/bars/<barra>-<n>.webp
+const SPECIAL_INDEX = { a: 9, b: 10, c: 11, d: 12, e: 13, f: 14 };
 const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 // Nome do DEBUFF (sem acento/maiúscula) -> estado especial por barra
 const DEBUFF_RULES = [
   [/necro|putref|apodrec/, { sangue: 'b' }],
   [/envenen|veneno|toxic|intoxic/, { sangue: 'c' }],
-  [/vulneravel|sangr|hemorrag|ferid|queima/, { sangue: 'a' }],
+  [/infec/, { sangue: 'e' }],
+  [/vulneravel/, { sangue: 'd' }],
+  [/sangr|hemorrag|ferid|queima/, { sangue: 'a' }],
   [/silenc|dren|sugad/, { mana: 'a' }],
   [/corromp|maldi|amaldic/, { mana: 'c' }],
   [/colapso/, { insanidade: 'a' }],
   [/panico|loucur|trauma|alucin/, { insanidade: 'b' }],
-  [/desesper|terror|pavor/, { insanidade: 'c' }],
-  [/cansa|fadiga/, { resistencia: 'a' }],
+  [/desesper|pavor/, { insanidade: 'c' }],
+  [/terror/, { insanidade: 'd' }],
+  [/cansa/, { resistencia: 'a' }],
   [/exaust|esgot/, { resistencia: 'b' }],
   [/sobrecarg/, { resistencia: 'c' }],
+  [/fadiga/, { resistencia: 'd' }],
+  [/fraquez/, { resistencia: 'e' }],
+  [/paralis/, { resistencia: 'f' }],
 ];
-const SPECIAL_PRIORITY = ['b', 'c', 'a'];
+// Se houver mais de um DEBUFF na mesma barra, vale o primeiro desta lista (do mais grave ao menos grave)
+const SPECIAL_PRIORITY = {
+  sangue: ['b', 'c', 'e', 'a', 'd'],
+  mana: ['b', 'c', 'a'],
+  insanidade: ['b', 'd', 'c', 'a'],
+  resistencia: ['f', 'b', 'c', 'e', 'd', 'a'],
+};
 /** Qual estado especial ('a'|'b'|'c'|'') uma barra assume pelos DEBUFFs ativos. */
 /** Com DEBUFF de Desespero/Terror/Pavor o jogador só enxerga a % da Mana (só visual: o mestre vê tudo e os valores reais não mudam). */
 export const FEAR_RE = /desesper|terror|pavor/;
@@ -94,9 +107,9 @@ export function barSpecial(barKey, effects) {
     const n = fold(e.name);
     DEBUFF_RULES.forEach(([re, map]) => { if (map[barKey] && re.test(n)) found.add(map[barKey]); });
   });
-  return SPECIAL_PRIORITY.find((s) => found.has(s)) || '';
+  return (SPECIAL_PRIORITY[barKey] || ['b', 'c', 'a']).find((s) => found.has(s)) || '';
 }
-/** Índice da imagem (0..11): 100, 90, 75, 50, 25, 10, 5, 1, 0 e os 3 especiais. Qualquer valor > 0 nunca mostra "vazio". */
+/** Índice da imagem (0..14): 100, 90, 75, 50, 25, 10, 5, 1, 0 (0 a 8) e os especiais por DEBUFF (9 a 14). Qualquer valor > 0 nunca mostra "vazio". */
 export function barImageIndex(bar, inverted = false) {
   if (SPECIAL_INDEX[bar.state]) return SPECIAL_INDEX[bar.state];
   // Barra invertida (Insanidade): 0 é bom (imagem "cheia"), no máximo é ruim (imagem "vazia")

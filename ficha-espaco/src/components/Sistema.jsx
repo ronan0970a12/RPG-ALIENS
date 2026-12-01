@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { buyItem, drawCard, listCards, listDraws, shopOverview, subscribe, useEvolution } from '../lib/api.js';
+import { EFFECT_CATALOG } from '../lib/effects.js';
 import { ATTRS, BARS, EFFECT_PRESETS, RANKS, newEffect, pct } from '../lib/sheet.js';
 import { attrExpr } from '../lib/dice.js';
 import { isEvolutionCard, rarityInfo, roman } from '../lib/tarot.js';
 import { Btn, Empty, Field, Modal, fmtDate } from './ui.jsx';
 import { useToast } from './Toast.jsx';
-import { BarControl, BarMeter, EffectChips, attrPct } from './sections.jsx';
+import { BarControl, BarMeter, EffectChips, FxIcon, attrPct } from './sections.jsx';
 
 const TABS = [['status', 'Status'], ['inventario', 'Inventário'], ['loja', 'Loja'], ['cartas', 'Cartas']];
 
@@ -83,7 +84,7 @@ function StatusTab({ ctx }) {
         <div className="chips">
           {d.effects.length ? d.effects.map((e) => (
             <span key={e.id} className={`chip fx fx-${e.type === 'buff' ? 'buff' : 'debuff'} split`}>
-              <span title={e.desc || ''}>{e.type === 'buff' ? '▲ BUFF' : '▼ DEBUFF'} · {e.name}{e.duration ? ` · ${e.duration}` : ''}</span>
+              <span title={e.desc || ''}><FxIcon name={e.name} fallback={e.type === 'buff' ? '▲' : '▼'} /> {e.type === 'buff' ? 'BUFF' : 'DEBUFF'} · {e.name}{e.duration ? ` · ${e.duration}` : ''}</span>
               {isMaster ? <button type="button" onClick={() => removeEffect(e.id)} aria-label={`Remover ${e.name}`}>✕</button> : null}
             </span>
           )) : <EffectChips effects={[]} />}
@@ -93,6 +94,17 @@ function StatusTab({ ctx }) {
         ) : null}
         {isMaster ? (
           <form className="stack-s" onSubmit={addEffect}>
+            <details className="fx-picker">
+              <summary>Escolher por ícone ({EFFECT_CATALOG.length})</summary>
+              <div className="fx-grid">
+                {EFFECT_CATALOG.map(([id, name, type]) => (
+                  <button key={id} type="button" className={`fx-pick fx-${type}${fx.name === name ? ' on' : ''}`} title={`${name} (${type === 'buff' ? 'BUFF' : 'DEBUFF'})`}
+                    onClick={() => setFx({ ...fx, name, type })}>
+                    <img src={`${import.meta.env.BASE_URL || '/'}fx/${id}.webp`} width="40" height="40" alt={name} draggable="false" />
+                  </button>
+                ))}
+              </div>
+            </details>
             <div className="grid-form">
               <Field label="Tipo">
                 <select className="input" value={fx.type} onChange={(e) => setFx({ ...fx, type: e.target.value })}>

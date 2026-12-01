@@ -8,6 +8,7 @@ import { Btn, Empty, Field, fmtDate } from './ui.jsx';
 import { useToast } from './Toast.jsx';
 import PhotoBox from './PhotoBox.jsx';
 import CardCanvas, { cardState } from './CardCanvas.jsx';
+import { effectIcon } from '../lib/effects.js';
 
 const BASE = import.meta.env.BASE_URL || '/';
 
@@ -64,11 +65,16 @@ export function BarControl({ def, bar, canEdit, onChange, effects }) {
 }
 
 // ---------- estados (BUFF/DEBUFF) ----------
+export function FxIcon({ name, fallback, size = 20 }) {
+  const id = effectIcon(name);
+  return id ? <img className="fx-ico" src={`${BASE}fx/${id}.webp`} width={size} height={size} alt="" aria-hidden="true" draggable="false" /> : <span aria-hidden="true">{fallback}</span>;
+}
+
 export function EffectChips({ effects, empty = 'Sem estados ativos' }) {
   if (!effects?.length) return <span className="chip">{empty}</span>;
   return effects.map((e) => (
     <span key={e.id} className={`chip fx fx-${e.type === 'buff' ? 'buff' : 'debuff'}`} title={e.desc || ''}>
-      {e.type === 'buff' ? '▲' : '▼'} {e.name}{e.duration ? ` · ${e.duration}` : ''}
+      <FxIcon name={e.name} fallback={e.type === 'buff' ? '▲' : '▼'} /> {e.name}{e.duration ? ` · ${e.duration}` : ''}
     </span>
   ));
 }

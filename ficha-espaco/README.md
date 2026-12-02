@@ -99,7 +99,7 @@ As barras podem ficar em **0% ou negativas** (o mestre digita ou usa os botões 
 
 ## Ícones de BUFF/DEBUFF
 
-Os estados (Estado atual) mostram um ícone ao lado do nome, escolhido automaticamente pelo **nome** (sem acento/maiúscula): Veneno, Envenenado, Veneno necrosante/necrótico, Sangramento, Hemorragia, Queimadura, Chamas, Infecção, Fraqueza, Vulnerável, Paralisia, Silêncio, Atordoado, Lentidão, Calor, Sobrecarregado, Derretimento, Furtividade, Sono, Cegueira, Adrenalina, Sorte, Leveza, Buff de Força/Defesa/Crítico/Mental/Resistência/Agilidade, Aumento de dano físico etc. (69 ícones em `public/fx/`). Sem ícone correspondente, aparece ▲/▼ como antes.
+Os estados (Estado atual) mostram um ícone ao lado do nome, escolhido automaticamente pelo **nome** (sem acento/maiúscula): Veneno, Envenenado, Veneno necrosante/necrótico, Sangramento, Hemorragia, Queimadura, Chamas, Infecção, Fraqueza, Vulnerável, Paralisia, Silêncio, Atordoado, Lentidão, Calor, Sobrecarregado, Derretimento, Furtividade, Sono, Cegueira, Adrenalina, Sorte, Leveza, Buff de Força/Defesa/Crítico/Mental/Resistência/Agilidade, Aumento de dano físico etc. (70 ícones em `public/fx/`). Sem ícone correspondente, aparece ▲/▼ como antes.
 Para o mestre, **Escolher por ícone** (em Sistema → Status) lista todos: clicar preenche nome e tipo (BUFF/DEBUFF). A lista e as palavras-chave ficam em `src/lib/effects.js`. Os ícones são independentes das imagens das barras (que continuam trocando por DEBUFF).
 
 ### Ícones dos atributos

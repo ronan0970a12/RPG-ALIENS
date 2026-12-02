@@ -76,6 +76,7 @@ export const EFFECT_CATALOG = [
   ['sangue-quente', "Sangue quente", 'debuff'],
   ['cegueira', "Cegueira", 'debuff'],
   ['alucinacao', "Alucinação", 'debuff'],
+  ['paranoia', "Paranoia", 'debuff'],
 ];
 
 const BY_NAME = new Map(EFFECT_CATALOG.map(([id, name]) => [fold(name), id]));
@@ -88,7 +89,7 @@ const RULES = [
   [/queima/, 'queimadura'], [/chama|flame|fogo/, 'chamas'], [/infec|impregn/, 'infeccao'], [/fraquez/, 'fraqueza'], [/vulnerav/, 'vulnerabilidade'],
   [/paralis/, 'paralisia'], [/silenc/, 'silencio'], [/atordo/, 'atordoado'], [/lentid/, 'lentidao'], [/calor/, 'calor'], [/sobrecarreg/, 'sobrecarregado'],
   [/derret/, 'derretimento'], [/furtiv/, 'furtividade'], [/\bsono\b|zzz|dorm/, 'sono'], [/cerqueir/, 'cegueira'], [/adrenalin/, 'adrenalina'],
-  [/\bsorte\b/, 'sorte'], [/espinh|spike/, 'spike'], [/corrup|corromp|maldi/, 'corrupcao'], [/cegueir|\bcego\b/, 'cegueira'], [/alucin|paranoi/, 'alucinacao'], [/sangue quente/, 'sangue-quente'], [/dren/, 'mana-drenada'], [/leveza/, 'leveza'], [/inquebr/, 'inquebravel'], [/infinid/, 'infinidade'], [/concentr/, 'concentrado'], [/acelera/, 'aceleracao'],
+  [/\bsorte\b/, 'sorte'], [/espinh|spike/, 'spike'], [/corrup|corromp|maldi/, 'corrupcao'], [/cegueir|\bcego\b/, 'cegueira'], [/alucin/, 'alucinacao'], [/paranoi/, 'paranoia'], [/sangue quente/, 'sangue-quente'], [/dren/, 'mana-drenada'], [/leveza/, 'leveza'], [/inquebr/, 'inquebravel'], [/infinid/, 'infinidade'], [/concentr/, 'concentrado'], [/acelera/, 'aceleracao'],
 ];
 /** Id do ícone para um nome de estado, ou '' se não houver. */
 export function effectIcon(name) {

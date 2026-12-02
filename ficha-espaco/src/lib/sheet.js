@@ -39,7 +39,7 @@ export const EFFECT_PRESETS = [...new Set([...EFFECT_CATALOG.map((c) => c[1]), '
 const foldName = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 // Qual atributo um efeito costuma afetar (sugestão automática; o mestre pode trocar no formulário)
 const ATTR_RULES = [
-  ['mental', /concentra|esper|mental|terror|desespero|alucina|confus|medo|panico|sanidade|loucura|foco mental/],
+  ['mental', /concentra|esper|mental|terror|desespero|alucina|paranoi|confus|medo|panico|sanidade|loucura|foco mental/],
   ['foco', /alcance|perfura|ricochet|critic|mira|projetil|precisao|pontaria/],
   ['fisico', /forca|resist|velocidade|agilidade|acelera|fisico|defesa|fraqueza|lentidao|adrenalina|inquebr|leveza|paralisia|fadiga|cansaco|exaust|sobrecarga|vulneravel/],
 ];

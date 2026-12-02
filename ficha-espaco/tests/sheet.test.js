@@ -236,8 +236,8 @@ test('BUFF mais forte que o DEBUFF vira a imagem principal da barra', () => {
   // empate (Hemorragia = 2): o DEBUFF continua
   const b = [fx('debuff', 'Hemorragia'), fx('buff', 'Regeneração de sangue')];
   assert.equal(barSpecial('sangue', b), 'g'); assert.equal(barBuffWinner('sangue', b), null);
-  // sem DEBUFF o BUFF não troca a imagem; BUFF de outra barra não conta
-  assert.equal(barBuffWinner('sangue', [fx('buff', 'Regeneração de sangue')]), null);
+  // sem DEBUFF o BUFF também aparece; BUFF de outra barra não conta
+  assert.equal(barBuffWinner('sangue', [fx('buff', 'Regeneração de sangue')]).name, 'Regeneração de sangue');
   assert.equal(barBuffWinner('mana', a), null);
 });
 
@@ -262,4 +262,14 @@ test('mapeamento de nome, atributo explícito, auto vindo da carta e sem valor',
   assert.equal(effectiveAttrs(d).fisico, 150);
   assert.equal(modLabel(d.effects[0]), '+50%');
   assert.equal(effectiveAttrs({ attrs: { fisico: 5 }, effects: [{ type: 'debuff', name: 'Fraqueza', attr: 'fisico', mod: { kind: 'flat', value: 99 } }] }).fisico, 0);
+});
+
+test('barras: BUFF ativo aparece na barra mesmo sem DEBUFF', () => {
+  const b = (name) => [{ type: 'buff', name }];
+  assert.equal(barBuffWinner('sangue', b('Regeneração de sangue')).icon, 'reg-sangue');
+  assert.equal(barBuffWinner('mana', b('Buff de mana')).icon, 'buff-mana');
+  assert.equal(barBuffWinner('insanidade', b('Concentrado')).icon, 'concentrado');
+  assert.equal(barBuffWinner('resistencia', b('Adrenalina')).icon, 'adrenalina');
+  assert.equal(barBuffWinner('sangue', b('Adrenalina')), null, 'BUFF de outra barra não aparece');
+  assert.equal(barBuffWinner('sangue', [{ type: 'debuff', name: 'Hemorragia' }, ...b('Regeneração de sangue')]), null, 'DEBUFF mais forte continua');
 });

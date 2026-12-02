@@ -164,7 +164,8 @@ const BUFF_RULES = [
   [/aumento de mana|buff de mana/, { mana: 2 }],
   [/regeneracao de resistencia/, { resistencia: 2 }],
   [/aumento de resistencia|buff (de )?resistencia/, { resistencia: 2 }],
-  [/perda de insanidade|buff mental/, { insanidade: 2 }],
+  [/perda de insanidade|buff mental|concentrad/, { insanidade: 2 }],
+  [/adrenalin|leveza/, { resistencia: 2 }],
 ];
 /** Qual estado especial ('a'|'b'|'c'|'') uma barra assume pelos DEBUFFs ativos. */
 /** Com DEBUFF de Desespero/Terror/Pavor o jogador só enxerga a % da Mana (só visual: o mestre vê tudo e os valores reais não mudam). */
@@ -188,7 +189,7 @@ function barDuel(barKey, effects) {
   const sev = SPECIAL_SEVERITY[barKey] || {};
   const special = (SPECIAL_PRIORITY[barKey] || ['b', 'c', 'a']).find((st) => found.has(st) && (sev[st] || 1) >= boost) || '';
   // BUFF mais forte que o(s) DEBUFF(s): a imagem do BUFF fica como principal
-  const buffWins = !special && found.size > 0 && buff;
+  const buffWins = !special && buff;
   return { special, buff: buffWins ? buff : null };
 }
 /** Qual estado especial ('a'|'b'|'c'…|'') uma barra assume pelos DEBUFFs ativos (vazio se um BUFF mais forte prevalecer). */

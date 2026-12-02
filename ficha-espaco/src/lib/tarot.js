@@ -59,7 +59,10 @@ export const PAYLOAD_FIELDS = {
   nada: [],
   moedas: [{ key: 'coins', label: 'Moedas ganhas', type: 'number' }],
   item: [{ key: 'qty', label: 'Quantidade', type: 'number' }],
-  buff: [{ key: 'type', label: 'Tipo', type: 'select', options: [['buff', 'BUFF'], ['debuff', 'DEBUFF']] }, { key: 'duration', label: 'Duração (ex.: 3 turnos)', type: 'text' }],
+  buff: [{ key: 'type', label: 'Tipo', type: 'select', options: [['buff', 'BUFF'], ['debuff', 'DEBUFF']] }, { key: 'duration', label: 'Duração (ex.: 3 turnos)', type: 'text' },
+    { key: 'attr', label: 'Afeta o atributo', type: 'select', options: [['auto', 'Automático (pelo nome)'], ['fisico', 'Físico'], ['foco', 'Foco'], ['mental', 'Mental'], ['', 'Nenhum']] },
+    { key: 'modKind', label: 'Valor em', type: 'select', options: [['pct', '% do atributo'], ['flat', 'Pontos']] },
+    { key: 'modValue', label: 'Valor (0 = sem bônus)', type: 'number' }],
   habilidade: [{ key: 'rank', label: 'Rank inicial', type: 'rank' }],
   evolucao: [{ key: 'from', label: 'De (rank)', type: 'rank' }, { key: 'to', label: 'Para (rank)', type: 'rank' }],
 };

@@ -21,7 +21,7 @@ React 18 + Vite (JavaScript) · Supabase (login, Postgres, Storage, Realtime) ·
 
 ### 1) Supabase
 1. Crie um projeto em supabase.com.
-2. No **SQL Editor**, rode **na ordem**: `sql/01_tabelas.sql`, `sql/02_funcoes_e_rls.sql`, `sql/03_storage.sql`, `sql/04_rpcs_e_realtime.sql`, **`sql/05_sistema.sql`** (Sistema, loja e cartas). Opcional: `sql/07_correcao_party.sql` (só se você já tinha rodado o 02 antes: corrige o erro ao criar party). Opcional: `sql/06_exemplo_loja_cartas.sql` (um item e a carta "The Earth" de exemplo).
+2. No **SQL Editor**, rode **na ordem**: `sql/01_tabelas.sql`, `sql/02_funcoes_e_rls.sql`, `sql/03_storage.sql`, `sql/04_rpcs_e_realtime.sql`, **`sql/05_sistema.sql`** (Sistema, loja e cartas). Opcional: `sql/07_correcao_party.sql` (só se você já tinha rodado o 02 antes: corrige o erro ao criar party). **`sql/09_efeitos_com_valor.sql`** (cartas de buff/debuff com valor em % ou pontos; seguro rodar de novo). Opcional: `sql/06_exemplo_loja_cartas.sql` (um item e a carta "The Earth" de exemplo).
 3. Em **Authentication → Providers**, deixe E-mail/senha ligado. Em **Authentication → URL Configuration**, coloque o endereço do seu site (Vercel) em *Site URL* e em *Redirect URLs* (necessário para “Esqueci minha senha”).
 4. Crie sua conta no app e depois torne-se mestre rodando no SQL Editor:
    ```sql
@@ -101,3 +101,12 @@ As barras podem ficar em **0% ou negativas** (o mestre digita ou usa os botões 
 
 Os estados (Estado atual) mostram um ícone ao lado do nome, escolhido automaticamente pelo **nome** (sem acento/maiúscula): Veneno, Envenenado, Veneno necrosante/necrótico, Sangramento, Hemorragia, Queimadura, Chamas, Infecção, Fraqueza, Vulnerável, Paralisia, Silêncio, Atordoado, Lentidão, Calor, Sobrecarregado, Derretimento, Furtividade, Sono, Cegueira, Adrenalina, Sorte, Leveza, Buff de Força/Defesa/Crítico/Mental/Resistência/Agilidade, Aumento de dano físico etc. (69 ícones em `public/fx/`). Sem ícone correspondente, aparece ▲/▼ como antes.
 Para o mestre, **Escolher por ícone** (em Sistema → Status) lista todos: clicar preenche nome e tipo (BUFF/DEBUFF). A lista e as palavras-chave ficam em `src/lib/effects.js`. Os ícones são independentes das imagens das barras (que continuam trocando por DEBUFF).
+
+### Ícones dos atributos
+Físico, Foco e Mental têm ícone em `public/attrs/<fisico|foco|mental>.webp` (fundo transparente), exibido nos cartões de atributo, nos botões de rolagem, em Sistema → Atributos e na ficha de leitura (`AttrIcon`, em `src/components/sections.jsx`).
+
+## Buffs/debuffs que mudam os atributos
+- Em **Sistema → Status → Adicionar estado** o mestre escolhe **Afeta** (Automático/Físico/Foco/Mental/Nenhum), o **Valor** e se é **% ou Pontos**. Ex.: BUFF "Aumento de força" +10% com Físico 100 → todos veem **110** (▲). DEBUFF subtrai (▼). Valor vazio = efeito sem bônus.
+- Cálculo: `base × (1 + Σ%/100) + Σpontos`, arredondado, mínimo 0. O mestre edita o valor **base**; o valor real aparece ao lado. As rolagens (1d20+Físico…) usam o valor real.
+- **Automático** escolhe o atributo pelo nome (Físico: força, resistência, velocidade, defesa, fraqueza, lentidão…; Mental: concentrado, controle Esper, terror…; Foco: alcance, perfuração, ricochete, crítico…). É uma sugestão minha; troque em "Afeta" quando quiser. Tabela em `ATTR_RULES` (`src/lib/sheet.js`).
+- **Cartas**: recompensa tipo Buff/Debuff ganhou Afeta/Valor/% ou pontos; o `draw_card` (sql/09) copia isso para a ficha do jogador.

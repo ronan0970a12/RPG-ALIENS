@@ -168,7 +168,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 
 /* ===== Atributos ===== */
 .attrs { display: flex; flex-direction: column; gap: 10px; } .attr { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.attr-name { font-weight: 700; min-width: 70px; } .attr-ctl { display: flex; gap: 6px; align-items: center; } .attr-in { width: 72px; text-align: center; }
+.attr-name { font-weight: 700; min-width: 70px; display: inline-flex; align-items: center; gap: 8px; } .attr-ctl { display: flex; gap: 6px; align-items: center; } .attr-in { width: 72px; text-align: center; }
 .attr-compact { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .attr-pill { background: rgba(255, 255, 255, .06); border: 1px solid var(--line); border-radius: 12px; padding: 8px; display: flex; flex-direction: column; align-items: center; color: var(--text); font-family: inherit; cursor: pointer; }
 .attr-pill:disabled { cursor: default; } .attr-pill span { font-size: .75rem; color: var(--muted); } .attr-pill strong { font: 700 1.3rem var(--font-display); } .attr-pill em { font-style: normal; font-size: .8rem; }
@@ -265,3 +265,10 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .fx-pick img { image-rendering: pixelated; border-radius: 6px; }
 .fx-pick.fx-buff:hover, .fx-pick.fx-buff.on { border-color: rgba(61, 220, 151, .8); } .fx-pick.fx-debuff:hover, .fx-pick.fx-debuff.on { border-color: rgba(255, 77, 94, .8); }
 .fx-pick.on { box-shadow: 0 0 0 2px rgba(255, 255, 255, .25); }
+
+.attr-ico { flex: none; object-fit: contain; vertical-align: middle; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .6)); }
+.attr-pill .attr-ico { margin-bottom: 2px; }
+.bar-ico-buff { image-rendering: pixelated; padding: 4px; box-shadow: 0 0 0 1px rgba(80, 220, 160, .45), 0 0 12px rgba(80, 220, 160, .25); }
+.bar-state-buff { color: #7ee2b0; }
+
+.attr-eff{font-weight:700;font-size:.9rem;white-space:nowrap}.attr-eff.up{color:#4ade80}.attr-eff.down{color:#f87171}

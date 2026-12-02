@@ -1,5 +1,5 @@
 // Regras da ficha: categorias, campos, barras, listas e valores padrão.
-import { EFFECT_CATALOG } from './effects.js';
+import { EFFECT_CATALOG, effectIcon } from './effects.js';
 import { ATTR_KEYS } from './dice.js';
 
 export const CATEGORIES = [
@@ -36,7 +36,47 @@ export const nextRank = (r) => RANKS[Math.min(RANKS.length - 1, Math.max(0, RANK
 // Estados atuais (só o mestre adiciona): BUFF (bom) ou DEBUFF (ruim)
 export const EFFECT_TYPES = [{ id: 'buff', label: 'BUFF' }, { id: 'debuff', label: 'DEBUFF' }];
 export const EFFECT_PRESETS = [...new Set([...EFFECT_CATALOG.map((c) => c[1]), 'Envenenado', 'Cansaço', 'Fadiga', 'Exaustão', 'Sobrecarga', 'Terror', 'Desespero'])];
-export const newEffect = ({ type = 'debuff', name = '', desc = '', duration = '' } = {}) => ({ id: makeId(), type, name, desc, duration, source: 'mestre' });
+const foldName = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// Qual atributo um efeito costuma afetar (sugestão automática; o mestre pode trocar no formulário)
+const ATTR_RULES = [
+  ['mental', /concentra|esper|mental|terror|desespero|alucina|confus|medo|panico|sanidade|loucura|foco mental/],
+  ['foco', /alcance|perfura|ricochet|critic|mira|projetil|precisao|pontaria/],
+  ['fisico', /forca|resist|velocidade|agilidade|acelera|fisico|defesa|fraqueza|lentidao|adrenalina|inquebr|leveza|paralisia|fadiga|cansaco|exaust|sobrecarga|vulneravel/],
+];
+export const effectAttr = (name) => {
+  const n = foldName(name);
+  const hit = ATTR_RULES.find(([, re]) => re.test(n));
+  return hit ? hit[0] : '';
+};
+export const newEffect = ({ type = 'debuff', name = '', desc = '', duration = '', attr, mod } = {}) => {
+  const e = { id: makeId(), type, name, desc, duration, source: 'mestre' };
+  const value = Number(mod?.value);
+  if (mod && value > 0) {
+    e.mod = { kind: mod.kind === 'flat' ? 'flat' : 'pct', value };
+    e.attr = attr === undefined || attr === 'auto' ? effectAttr(name) : attr;
+    if (!e.attr) delete e.mod;
+  }
+  return e;
+};
+/** Descrição curta do bônus, ex.: "+10%" ou "-5 pts" */
+export const modLabel = (e) => (e?.mod && e.attr ? `${e.type === 'buff' ? '+' : '−'}${e.mod.value}${e.mod.kind === 'flat' ? ' pts' : '%'}` : '');
+/** Valores reais dos atributos já com buffs (+) e debuffs (−): base × (1 + Σ%/100) + Σ pontos */
+export const effectiveAttrs = (data) => {
+  const out = {};
+  ATTR_KEYS.forEach((k) => {
+    const base = Number(data?.attrs?.[k]) || 0;
+    let pct = 0; let flat = 0;
+    (data?.effects || []).forEach((e) => {
+      if (!e?.mod) return;
+      const target = e.attr === 'auto' ? effectAttr(e.name) : e.attr;
+      if (target !== k) return;
+      const v = (Number(e.mod.value) || 0) * (e.type === 'buff' ? 1 : -1);
+      if (e.mod.kind === 'flat') flat += v; else pct += v;
+    });
+    out[k] = Math.max(0, Math.round(base * (1 + pct / 100) + flat));
+  });
+  return out;
+};
 
 // Dados que só o mestre altera (o servidor desfaz tentativas do player)
 export const PROTECTED_KEYS = ['bars', 'attrs', 'attrMax', 'effects', 'coins', 'inventory'];
@@ -132,21 +172,32 @@ export const FEAR_RE = /desesper|terror|pavor/;
 export const fearActive = (effects) => (effects || []).some((e) => e?.type === 'debuff' && FEAR_RE.test(fold(e.name)));
 export const barHidden = (barKey, effects) => barKey !== 'mana' && fearActive(effects);
 
-export function barSpecial(barKey, effects) {
+function barDuel(barKey, effects) {
   const found = new Set();
-  let boost = 0;
+  let boost = 0; let buff = null;
   (effects || []).forEach((e) => {
     const n = fold(e?.name);
     if (e?.type === 'buff') {
       const r = BUFF_RULES.find(([re]) => re.test(n));
-      if (r && r[1][barKey]) boost = Math.max(boost, r[1][barKey]);
+      if (r && r[1][barKey] && r[1][barKey] > boost) { boost = r[1][barKey]; buff = e; }
       return;
     }
     if (e?.type !== 'debuff') return;
     DEBUFF_RULES.forEach(([re, map]) => { if (map[barKey] && re.test(n)) found.add(map[barKey]); });
   });
   const sev = SPECIAL_SEVERITY[barKey] || {};
-  return (SPECIAL_PRIORITY[barKey] || ['b', 'c', 'a']).find((st) => found.has(st) && (sev[st] || 1) >= boost) || '';
+  const special = (SPECIAL_PRIORITY[barKey] || ['b', 'c', 'a']).find((st) => found.has(st) && (sev[st] || 1) >= boost) || '';
+  // BUFF mais forte que o(s) DEBUFF(s): a imagem do BUFF fica como principal
+  const buffWins = !special && found.size > 0 && buff;
+  return { special, buff: buffWins ? buff : null };
+}
+/** Qual estado especial ('a'|'b'|'c'…|'') uma barra assume pelos DEBUFFs ativos (vazio se um BUFF mais forte prevalecer). */
+export function barSpecial(barKey, effects) { return barDuel(barKey, effects).special; }
+/** BUFF que prevalece sobre o(s) DEBUFF(s) da barra: { name, icon } ou null. O ícone é o do próprio BUFF (public/fx). */
+export function barBuffWinner(barKey, effects) {
+  const { buff } = barDuel(barKey, effects);
+  const icon = buff ? effectIcon(buff.name) : '';
+  return buff && icon ? { name: buff.name, icon } : null;
 }
 /** Índice da imagem (0..19): 100, 90, 75, 50, 25, 10, 5, 1, 0 (0 a 8) e os especiais por DEBUFF (9 a 19). Qualquer valor > 0 nunca mostra "vazio". */
 export function barImageIndex(bar, inverted = false) {

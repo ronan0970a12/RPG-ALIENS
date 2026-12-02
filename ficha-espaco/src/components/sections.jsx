@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import Icon from './Icon.jsx';
-import { ATTRS, BAR_SPECIALS, BARS, CATEGORIES, LISTS, RANKS, adjustBar, barHidden, barImageIndex, barSpecial, catInfo, filterItems, infoFieldsFor, listCounts, makeId, moveItem, newItem, normalizeSheet, pct, pctSigned, BAR_MIN, setBarMax } from '../lib/sheet.js';
+import { effectiveAttrs, ATTRS, BAR_SPECIALS, BARS, CATEGORIES, LISTS, RANKS, adjustBar, barHidden, barBuffWinner, barImageIndex, barSpecial, catInfo, filterItems, infoFieldsFor, listCounts, makeId, moveItem, newItem, normalizeSheet, pct, pctSigned, BAR_MIN, setBarMax } from '../lib/sheet.js';
 import { QUICK_DICE, attrExpr, quickExpr } from '../lib/dice.js';
 import { LANGS } from '../lib/translit.js';
 import { canvasToBlob, downloadCanvas, printCanvas } from '../lib/card.js';
@@ -18,6 +18,7 @@ export const STEPS = [-10, -5, -1, 1, 5, 10];
 export function BarMeter({ def, bar, compact, pctOnly, effects }) {
   const p = pctSigned(bar.cur, bar.max);
   const special = barSpecial(def.key, effects);
+  const buffWin = barBuffWinner(def.key, effects);
   if (pctOnly && barHidden(def.key, effects)) {
     return (
       <div className={`bar bar-img bar-veiled tone-${def.tone}${compact ? ' bar-compact' : ''}`}>
@@ -31,9 +32,9 @@ export function BarMeter({ def, bar, compact, pctOnly, effects }) {
   }
   return (
     <div className={`bar bar-img tone-${def.tone}${compact ? ' bar-compact' : ''}`}>
-      <img className="bar-ico" src={`${BASE}bars/${def.key}-${barImageIndex({ ...bar, state: special }, def.inverted)}.webp`} alt="" aria-hidden="true" draggable="false" />
+      <img className={`bar-ico${buffWin ? ' bar-ico-buff' : ''}`} src={buffWin ? `${BASE}fx/${buffWin.icon}.webp` : `${BASE}bars/${def.key}-${barImageIndex({ ...bar, state: special }, def.inverted)}.webp`} alt="" aria-hidden="true" draggable="false" />
       <div className="bar-body">
-        <div className="bar-top"><span>{def.label}{special ? <em className="bar-state"> · {BAR_SPECIALS[def.key][special]}</em> : null}</span><strong>{pctOnly ? `${p}%` : `${bar.cur}/${bar.max}`}</strong></div>
+        <div className="bar-top"><span>{def.label}{special ? <em className="bar-state"> · {BAR_SPECIALS[def.key][special]}</em> : buffWin ? <em className="bar-state bar-state-buff"> · {buffWin.name}</em> : null}</span><strong>{pctOnly ? `${p}%` : `${bar.cur}/${bar.max}`}</strong></div>
         <div className="meter" role="meter" aria-label={def.label} aria-valuemin={0} aria-valuemax={pctOnly ? 100 : bar.max} aria-valuenow={pctOnly ? p : bar.cur}><i style={{ width: `${Math.max(0, p)}%` }} /></div>
       </div>
     </div>
@@ -64,6 +65,11 @@ export function BarControl({ def, bar, canEdit, onChange, effects }) {
   );
 }
 
+// ---------- atributos (Físico / Foco / Mental) ----------
+export function AttrIcon({ k, size = 36 }) {
+  return <img className="attr-ico" src={`${BASE}attrs/${k}.webp`} width={size} height={size} alt="" aria-hidden="true" draggable="false" />;
+}
+
 // ---------- estados (BUFF/DEBUFF) ----------
 export function FxIcon({ name, fallback, size = 20 }) {
   const id = effectIcon(name);
@@ -85,6 +91,7 @@ export const attrPct = (d, key) => pct(d.attrs[key], d.attrMax[key]);
 export function Overview({ ctx }) {
   const { draft, canEdit, isMaster, userId, updateData, goto, doRoll, id } = ctx;
   const d = draft.data;
+  const eff = effectiveAttrs(d);
   const counts = listCounts(d);
   const cat = catInfo(draft.category);
   const setPhoto = (i) => ({ src, adj }) => updateData((s) => {
@@ -127,7 +134,7 @@ export function Overview({ ctx }) {
           <div className="attr-compact">
             {ATTRS.map((a) => (
               <button type="button" key={a.key} className="attr-pill" disabled={!canEdit} onClick={() => doRoll(attrExpr(a.key))} title={`Rolar 1d20 + ${a.label}`}>
-                <span>{a.label}</span><strong>{d.attrs[a.key]}</strong><em>🎲</em>
+                <AttrIcon k={a.key} size={44} /><span>{a.label}</span><strong>{eff[a.key]}</strong><em>🎲</em>
               </button>
             ))}
           </div>
@@ -194,6 +201,7 @@ export function RollResult({ r, onClose }) {
 export function DiceSection({ ctx }) {
   const { draft, canEdit, isMaster, updateData, doRoll, last, history } = ctx;
   const d = draft.data;
+  const eff = effectiveAttrs(d);
   const [expr, setExpr] = useState('1d20+Físico');
   const [label, setLabel] = useState('');
   const saveShortcut = () => {
@@ -217,7 +225,7 @@ export function DiceSection({ ctx }) {
           <Btn size="sm" disabled={!canEdit} onClick={() => doRoll('2d20kl1')}>Desvantagem</Btn>
         </div>
         <div className="chips">
-          {ATTRS.map((a) => <Btn key={a.key} size="sm" disabled={!canEdit} onClick={() => doRoll(attrExpr(a.key))}>{a.label} ({d.attrs[a.key]})</Btn>)}
+          {ATTRS.map((a) => <Btn key={a.key} size="sm" disabled={!canEdit} onClick={() => doRoll(attrExpr(a.key))}><AttrIcon k={a.key} size={22} /> {a.label} ({eff[a.key]})</Btn>)}
         </div>
         <RollResult r={last} />
       </div>

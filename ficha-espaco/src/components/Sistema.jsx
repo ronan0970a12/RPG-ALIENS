@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { buyItem, drawCard, listCards, listDraws, shopOverview, subscribe, useEvolution } from '../lib/api.js';
 import { EFFECT_CATALOG } from '../lib/effects.js';
-import { ATTRS, BARS, EFFECT_PRESETS, RANKS, newEffect, pct } from '../lib/sheet.js';
+import { ATTRS, BARS, EFFECT_PRESETS, RANKS, effectAttr, effectiveAttrs, modLabel, newEffect, pct } from '../lib/sheet.js';
 import { attrExpr } from '../lib/dice.js';
 import { isEvolutionCard, rarityInfo, roman } from '../lib/tarot.js';
 import { Btn, Empty, Field, Modal, fmtDate } from './ui.jsx';
 import { useToast } from './Toast.jsx';
-import { BarControl, BarMeter, EffectChips, FxIcon, attrPct } from './sections.jsx';
+import { AttrIcon, BarControl, BarMeter, EffectChips, FxIcon, attrPct } from './sections.jsx';
 
 const TABS = [['status', 'Status'], ['inventario', 'Inventário'], ['loja', 'Loja'], ['cartas', 'Cartas']];
 
@@ -14,8 +14,9 @@ const TABS = [['status', 'Status'], ['inventario', 'Inventário'], ['loja', 'Loj
 function StatusTab({ ctx }) {
   const { draft, isMaster, canEdit, setSystem, doRoll } = ctx;
   const d = draft.data;
+  const eff = effectiveAttrs(d);
   const toast = useToast();
-  const [fx, setFx] = useState({ type: 'debuff', name: '', desc: '', duration: '' });
+  const [fx, setFx] = useState({ type: 'debuff', name: '', desc: '', duration: '', attr: 'auto', kind: 'pct', value: '' });
   const [coinAmt, setCoinAmt] = useState('10');
 
   const setBar = (k) => (bar) => setSystem({ bars: { ...d.bars, [k]: bar } });
@@ -25,8 +26,8 @@ function StatusTab({ ctx }) {
   const addEffect = (e) => {
     e.preventDefault();
     if (!fx.name.trim()) { toast('Dê um nome ao estado.', { tone: 'err' }); return; }
-    setSystem({ effects: [...d.effects, newEffect({ ...fx, name: fx.name.trim() })] });
-    setFx({ ...fx, name: '', desc: '', duration: '' });
+    setSystem({ effects: [...d.effects, newEffect({ ...fx, name: fx.name.trim(), mod: { kind: fx.kind, value: fx.value } })] });
+    setFx({ ...fx, name: '', desc: '', duration: '', value: '' });
   };
   const removeEffect = (id) => setSystem({ effects: d.effects.filter((x) => x.id !== id) });
 
@@ -58,7 +59,7 @@ function StatusTab({ ctx }) {
         <div className="attrs">
           {ATTRS.map((a) => (
             <div key={a.key} className="attr">
-              <span className="attr-name">{a.label}</span>
+              <span className="attr-name"><AttrIcon k={a.key} size={34} />{a.label}</span>
               {isMaster ? (
                 <div className="attr-ctl">
                   <Btn size="sm" onClick={() => setAttr(a.key, d.attrs[a.key] - 1)} aria-label={`Diminuir ${a.label}`}>−</Btn>
@@ -66,11 +67,12 @@ function StatusTab({ ctx }) {
                   <Btn size="sm" onClick={() => setAttr(a.key, d.attrs[a.key] + 1)} aria-label={`Aumentar ${a.label}`}>+</Btn>
                   <span className="muted">de</span>
                   <input className="input attr-in" type="number" min="1" value={d.attrMax[a.key]} onChange={(e) => setAttrMax(a.key, e.target.value)} aria-label={`Máximo de ${a.label}`} />
+                  {eff[a.key] !== d.attrs[a.key] ? <span className={`attr-eff ${eff[a.key] > d.attrs[a.key] ? 'up' : 'down'}`} title="Valor real com buffs/debuffs">= {eff[a.key]} {eff[a.key] > d.attrs[a.key] ? '▲' : '▼'}</span> : null}
                   <Btn variant="primary" size="sm" disabled={!canEdit} onClick={() => doRoll(attrExpr(a.key))}>🎲 d20</Btn>
                 </div>
               ) : (
                 <div className="attr-ctl grow">
-                  <strong className="attr-val grow">{d.attrs[a.key]}</strong>
+                  <strong className="attr-val grow">{eff[a.key]}{eff[a.key] !== d.attrs[a.key] ? <span className={`attr-eff ${eff[a.key] > d.attrs[a.key] ? 'up' : 'down'}`}> {eff[a.key] > d.attrs[a.key] ? '▲' : '▼'}</span> : null}</strong>
                   <Btn variant="primary" size="sm" disabled={!canEdit} onClick={() => doRoll(attrExpr(a.key))}>🎲 d20</Btn>
                 </div>
               )}
@@ -84,7 +86,7 @@ function StatusTab({ ctx }) {
         <div className="chips">
           {d.effects.length ? d.effects.map((e) => (
             <span key={e.id} className={`chip fx fx-${e.type === 'buff' ? 'buff' : 'debuff'} split`}>
-              <span title={e.desc || ''}><FxIcon name={e.name} fallback={e.type === 'buff' ? '▲' : '▼'} /> {e.type === 'buff' ? 'BUFF' : 'DEBUFF'} · {e.name}{e.duration ? ` · ${e.duration}` : ''}</span>
+              <span title={e.desc || ''}><FxIcon name={e.name} fallback={e.type === 'buff' ? '▲' : '▼'} /> {e.type === 'buff' ? 'BUFF' : 'DEBUFF'} · {e.name}{modLabel(e) ? ` · ${modLabel(e)} ${ATTRS.find((a) => a.key === (e.attr === 'auto' ? effectAttr(e.name) : e.attr))?.label || ''}` : ''}{e.duration ? ` · ${e.duration}` : ''}</span>
               {isMaster ? <button type="button" onClick={() => removeEffect(e.id)} aria-label={`Remover ${e.name}`}>✕</button> : null}
             </span>
           )) : <EffectChips effects={[]} />}
@@ -112,6 +114,17 @@ function StatusTab({ ctx }) {
                 </select>
               </Field>
               <Field label="Nome"><input className="input" list="fx-presets" value={fx.name} onChange={(e) => setFx({ ...fx, name: e.target.value })} placeholder="Fraqueza, Veneno…" /></Field>
+              <Field label="Afeta" hint="Automático: escolhe pelo nome">
+                <select className="input" value={fx.attr} onChange={(e) => setFx({ ...fx, attr: e.target.value })}>
+                  <option value="auto">Automático (pelo nome)</option>{ATTRS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}<option value="">Nenhum</option>
+                </select>
+              </Field>
+              <Field label="Valor (vazio = sem bônus)"><input className="input" type="number" min="0" step="any" value={fx.value} onChange={(e) => setFx({ ...fx, value: e.target.value })} placeholder="10" /></Field>
+              <Field label="Valor em">
+                <select className="input" value={fx.kind} onChange={(e) => setFx({ ...fx, kind: e.target.value })}>
+                  <option value="pct">% do atributo</option><option value="flat">Pontos</option>
+                </select>
+              </Field>
               <Field label="Duração (opcional)"><input className="input" value={fx.duration} onChange={(e) => setFx({ ...fx, duration: e.target.value })} placeholder="3 turnos" /></Field>
               <Field label="Descrição (opcional)"><input className="input" value={fx.desc} onChange={(e) => setFx({ ...fx, desc: e.target.value })} /></Field>
             </div>

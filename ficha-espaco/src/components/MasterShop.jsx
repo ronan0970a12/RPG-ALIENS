@@ -147,6 +147,7 @@ function RewardForm({ card, reward, onClose, onSaved }) {
     if (!f.name.trim()) { toast('Dê um nome à recompensa.', { tone: 'err' }); return; }
     const payload = { ...f.payload };
     ['coins', 'qty'].forEach((k) => { if (payload[k] !== undefined) payload[k] = Math.max(0, Math.floor(Number(payload[k])) || 0); });
+    if (f.kind === 'buff') payload.modValue = Math.max(0, Number(payload.modValue) || 0);
     try { await saveReward({ ...f, name: f.name.trim(), payload }); onSaved(); } catch (er) { toast(er.message, { tone: 'err' }); }
   }
   return (

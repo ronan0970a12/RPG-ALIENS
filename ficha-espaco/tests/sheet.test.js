@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   newSheet, normalizeSheet, adjustBar, setBarMax, raceEditable, effectiveRace, validateSheet,
-  infoFieldsFor, exportSheet, parseImport, moveItem, filterItems, CATEGORIES, BARS, LISTS,
+  infoFieldsFor, exportSheet, parseImport, moveItem, filterItems, CATEGORIES, BARS, LISTS, ATTRS,
 } from '../src/lib/sheet.js';
 
 test('categorias: Humano, Alien, Predador Apex e Outros', () => {
@@ -112,7 +112,7 @@ test('skills e talentos nascem com rank F', () => {
   assert.equal('rank' in newItem('equipamentos'), false);
 });
 
-import { barImageIndex, barSpecial, pctSigned, barHidden, fearActive } from '../src/lib/sheet.js';
+import { barBuffWinner, barImageIndex, barSpecial, pctSigned, barHidden, fearActive } from '../src/lib/sheet.js';
 test('imagem da barra por porcentagem', () => {
   const t = (cur, max, state) => barImageIndex({ cur, max, state });
   assert.equal(t(100, 100), 0); assert.equal(t(95, 100), 1); assert.equal(t(75, 100), 2); assert.equal(t(50, 100), 3);
@@ -221,4 +221,45 @@ test('"Cerqueira" (erro de digitação) vale como Cegueira', () => {
   assert.equal(barSpecial('resistencia', [{ type: 'debuff', name: 'Cerqueira' }]), 'k');
   assert.equal(effectIcon('Cerqueira'), 'cegueira');
   assert.ok(!EFFECT_CATALOG.some((c) => c[1] === 'Cerqueira'));
+});
+
+test('atributos: cada um tem ícone em public/attrs', async () => {
+  const { existsSync } = await import('node:fs');
+  for (const a of ATTRS) assert.ok(existsSync(new URL(`../public/attrs/${a.key}.webp`, import.meta.url)), a.key);
+});
+
+test('BUFF mais forte que o DEBUFF vira a imagem principal da barra', () => {
+  const fx = (type, name) => ({ type, name });
+  // Regeneração de sangue (força 2) > Sangramento (gravidade 1): vence o BUFF
+  const a = [fx('debuff', 'Sangramento'), fx('buff', 'Regeneração de sangue')];
+  assert.equal(barSpecial('sangue', a), ''); assert.equal(barBuffWinner('sangue', a).name, 'Regeneração de sangue');
+  // empate (Hemorragia = 2): o DEBUFF continua
+  const b = [fx('debuff', 'Hemorragia'), fx('buff', 'Regeneração de sangue')];
+  assert.equal(barSpecial('sangue', b), 'g'); assert.equal(barBuffWinner('sangue', b), null);
+  // sem DEBUFF o BUFF não troca a imagem; BUFF de outra barra não conta
+  assert.equal(barBuffWinner('sangue', [fx('buff', 'Regeneração de sangue')]), null);
+  assert.equal(barBuffWinner('mana', a), null);
+});
+
+import { effectAttr, effectiveAttrs, newEffect as newFx, modLabel } from '../src/lib/sheet.js';
+test('buff de % e pontos alteram o atributo real; debuff subtrai', () => {
+  const d = { attrs: { fisico: 100, foco: 50, mental: 40 }, effects: [
+    newFx({ type: 'buff', name: 'Aumento de força', mod: { kind: 'pct', value: 10 } }),
+    newFx({ type: 'buff', name: 'Concentrado', mod: { kind: 'flat', value: 5 } }),
+    newFx({ type: 'debuff', name: 'Lentidão', mod: { kind: 'pct', value: 20 } }),
+  ] };
+  assert.deepEqual(effectiveAttrs(d), { fisico: 90, foco: 50, mental: 45 });
+  assert.equal(effectiveAttrs({ attrs: { fisico: 100 }, effects: [newFx({ type: 'buff', name: 'Resistência', mod: { kind: 'pct', value: 10 } })] }).fisico, 110);
+});
+test('mapeamento de nome, atributo explícito, auto vindo da carta e sem valor', () => {
+  assert.equal(effectAttr('Aumento de controle Esper'), 'mental');
+  assert.equal(effectAttr('Aumento de velocidade'), 'fisico');
+  assert.equal(effectAttr('Brilho'), '');
+  assert.equal(newFx({ type: 'buff', name: 'Brilho', mod: { kind: 'pct', value: 10 } }).mod, undefined);
+  assert.equal(newFx({ type: 'buff', name: 'Brilho', attr: 'foco', mod: { kind: 'pct', value: 10 } }).attr, 'foco');
+  assert.equal(newFx({ type: 'buff', name: 'x', mod: { value: '' } }).mod, undefined);
+  const d = { attrs: { fisico: 100 }, effects: [{ type: 'buff', name: 'Força', attr: 'auto', mod: { kind: 'pct', value: 50 } }] };
+  assert.equal(effectiveAttrs(d).fisico, 150);
+  assert.equal(modLabel(d.effects[0]), '+50%');
+  assert.equal(effectiveAttrs({ attrs: { fisico: 5 }, effects: [{ type: 'debuff', name: 'Fraqueza', attr: 'fisico', mod: { kind: 'flat', value: 99 } }] }).fisico, 0);
 });

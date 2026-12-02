@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCharacter } from '../lib/useCharacter.js';
-import { LISTS, catInfo, exportSheet, parseImport, validateSheet } from '../lib/sheet.js';
+import { effectiveAttrs, LISTS, catInfo, exportSheet, parseImport, validateSheet } from '../lib/sheet.js';
 import { formatRoll, roll } from '../lib/dice.js';
 import { insertRoll, listRolls, makeToken, setShare } from '../lib/api.js';
 import { Btn, Modal } from './ui.jsx';
@@ -93,7 +93,7 @@ export default function Sheet({ id, user, isMaster, install, onNav, onTheme, lef
   const doRoll = useCallback(async (expr) => {
     if (!draft) return null;
     try {
-      const res = roll(expr, draft.data.attrs);
+      const res = roll(expr, effectiveAttrs(draft.data));
       const text = formatRoll(res);
       setLast({ ...res, text });
       const detail = { parts: res.parts, crit: res.crit };

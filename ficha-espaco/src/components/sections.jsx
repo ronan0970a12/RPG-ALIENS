@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import Icon from './Icon.jsx';
-import { effectiveAttrs, ATTRS, BAR_SPECIALS, BARS, CATEGORIES, LISTS, RANKS, adjustBar, barHidden, barBuffWinner, barImageIndex, barSpecial, catInfo, filterItems, infoFieldsFor, listCounts, makeId, moveItem, newItem, normalizeSheet, pct, pctSigned, BAR_MIN, setBarMax } from '../lib/sheet.js';
+import { effectiveAttrs, effectiveBars, ATTRS, BAR_SPECIALS, BARS, CATEGORIES, LISTS, RANKS, adjustBar, barHidden, barBuffWinner, barImageIndex, barSpecial, catInfo, filterItems, infoFieldsFor, listCounts, makeId, moveItem, newItem, normalizeSheet, pct, pctSigned, BAR_MIN, setBarMax } from '../lib/sheet.js';
 import { QUICK_DICE, attrExpr, quickExpr } from '../lib/dice.js';
 import { LANGS } from '../lib/translit.js';
 import { canvasToBlob, downloadCanvas, printCanvas } from '../lib/card.js';
@@ -92,6 +92,7 @@ export function Overview({ ctx }) {
   const { draft, canEdit, isMaster, userId, updateData, goto, doRoll, id } = ctx;
   const d = draft.data;
   const eff = effectiveAttrs(d);
+  const ebars = effectiveBars(d);
   const counts = listCounts(d);
   const cat = catInfo(draft.category);
   const setPhoto = (i) => ({ src, adj }) => updateData((s) => {
@@ -130,7 +131,7 @@ export function Overview({ ctx }) {
       <div className="grid2">
         <div className="card stack-s">
           <h3>Sistema {isMaster ? '' : <small className="muted">(barras em %)</small>}</h3>
-          {BARS.map((b) => <BarMeter key={b.key} def={b} bar={d.bars[b.key]} compact pctOnly={!isMaster} effects={d.effects} />)}
+          {BARS.map((b) => <BarMeter key={b.key} def={b} bar={ebars[b.key]} compact pctOnly={!isMaster} effects={d.effects} />)}
           <div className="attr-compact">
             {ATTRS.map((a) => (
               <button type="button" key={a.key} className="attr-pill" disabled={!canEdit} onClick={() => doRoll(attrExpr(a.key))} title={`Rolar 1d20 + ${a.label}`}>

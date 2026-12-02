@@ -241,35 +241,37 @@ test('BUFF mais forte que o DEBUFF vira a imagem principal da barra', () => {
   assert.equal(barBuffWinner('mana', a), null);
 });
 
-import { effectAttr, effectiveAttrs, newEffect as newFx, modLabel } from '../src/lib/sheet.js';
-test('buff de % e pontos alteram o atributo real; debuff subtrai', () => {
-  const d = { attrs: { fisico: 100, foco: 50, mental: 40 }, effects: [
-    newFx({ type: 'buff', name: 'Aumento de força', mod: { kind: 'pct', value: 10 } }),
-    newFx({ type: 'buff', name: 'Concentrado', mod: { kind: 'flat', value: 5 } }),
-    newFx({ type: 'debuff', name: 'Lentidão', mod: { kind: 'pct', value: 20 } }),
-  ] };
-  assert.deepEqual(effectiveAttrs(d), { fisico: 90, foco: 50, mental: 45 });
-  assert.equal(effectiveAttrs({ attrs: { fisico: 100 }, effects: [newFx({ type: 'buff', name: 'Resistência', mod: { kind: 'pct', value: 10 } })] }).fisico, 110);
+import { effectAttr, effectiveAttrs, effectiveBars, effectMods, newEffect as newFx, modLabel } from '../src/lib/sheet.js';
+test('efeitos com vários status: % e pontos, positivo e negativo (droga)', () => {
+  const droga = newFx({ type: 'buff', name: 'Droga', mods: [
+    { target: 'fisico', kind: 'pct', value: 10 }, { target: 'mental', kind: 'flat', value: -5 }, { target: 'mana', kind: 'pct', value: -20 }, { target: 'foco', kind: 'pct', value: 0 },
+  ] });
+  assert.equal(droga.mods.length, 3, 'valor 0 é ignorado');
+  const d = { attrs: { fisico: 100, foco: 50, mental: 40 }, bars: { mana: { cur: 50, max: 100 }, sangue: { cur: 10, max: 30 } }, effects: [droga, newFx({ type: 'buff', name: 'Força', mods: [{ target: 'fisico', kind: 'pct', value: 10 }] })] };
+  assert.deepEqual(effectiveAttrs(d), { fisico: 120, foco: 50, mental: 35 });
+  const b = effectiveBars(d);
+  assert.equal(b.mana.max, 80); assert.equal(b.mana.cur, 50); assert.equal(b.sangue.max, 30);
+  assert.equal(modLabel(droga), '+10% Físico, −5 pts Mental, −20% Mana');
 });
-test('mapeamento de nome, atributo explícito, auto vindo da carta e sem valor', () => {
+test('limites: atributo não fica negativo e barra tem máximo mínimo 1; alvo inválido é ignorado', () => {
+  const d = { attrs: { fisico: 5 }, bars: { sangue: { cur: 3, max: 10 } }, effects: [newFx({ type: 'debuff', name: 'x', mods: [{ target: 'fisico', kind: 'flat', value: -99 }, { target: 'sangue', kind: 'flat', value: -99 }, { target: 'nada', kind: 'pct', value: 5 }] })] };
+  assert.equal(effectiveAttrs(d).fisico, 0); assert.equal(effectiveBars(d).sangue.max, 1);
+  assert.equal(effectMods(d.effects[0]).length, 2);
+});
+test('formato antigo (attr/mod, auto vindo da carta) continua valendo', () => {
   assert.equal(effectAttr('Aumento de controle Esper'), 'mental');
-  assert.equal(effectAttr('Aumento de velocidade'), 'fisico');
   assert.equal(effectAttr('Brilho'), '');
-  assert.equal(newFx({ type: 'buff', name: 'Brilho', mod: { kind: 'pct', value: 10 } }).mod, undefined);
-  assert.equal(newFx({ type: 'buff', name: 'Brilho', attr: 'foco', mod: { kind: 'pct', value: 10 } }).attr, 'foco');
-  assert.equal(newFx({ type: 'buff', name: 'x', mod: { value: '' } }).mod, undefined);
-  const d = { attrs: { fisico: 100 }, effects: [{ type: 'buff', name: 'Força', attr: 'auto', mod: { kind: 'pct', value: 50 } }] };
-  assert.equal(effectiveAttrs(d).fisico, 150);
-  assert.equal(modLabel(d.effects[0]), '+50%');
-  assert.equal(effectiveAttrs({ attrs: { fisico: 5 }, effects: [{ type: 'debuff', name: 'Fraqueza', attr: 'fisico', mod: { kind: 'flat', value: 99 } }] }).fisico, 0);
+  const d = { attrs: { fisico: 100 }, effects: [
+    { type: 'buff', name: 'Força', attr: 'auto', mod: { kind: 'pct', value: 50 } },
+    { type: 'debuff', name: 'Fraqueza', attr: 'fisico', mod: { kind: 'flat', value: 10 } }] };
+  assert.equal(effectiveAttrs(d).fisico, 140);
+  assert.deepEqual(effectMods({ type: 'buff', name: 'Brilho', attr: 'auto', mod: { kind: 'pct', value: 5 } }), []);
 });
 
 test('barras: BUFF ativo aparece na barra mesmo sem DEBUFF', () => {
   const b = (name) => [{ type: 'buff', name }];
   assert.equal(barBuffWinner('sangue', b('Regeneração de sangue')).icon, 'reg-sangue');
   assert.equal(barBuffWinner('mana', b('Buff de mana')).icon, 'buff-mana');
-  assert.equal(barBuffWinner('insanidade', b('Concentrado')).icon, 'concentrado');
-  assert.equal(barBuffWinner('resistencia', b('Adrenalina')).icon, 'adrenalina');
-  assert.equal(barBuffWinner('sangue', b('Adrenalina')), null, 'BUFF de outra barra não aparece');
+  for (const n of ['Adrenalina', 'Leveza', 'Concentrado', 'Aceleração', 'Sorte']) for (const k of ['sangue', 'mana', 'insanidade', 'resistencia']) assert.equal(barBuffWinner(k, b(n)), null, n);
   assert.equal(barBuffWinner('sangue', [{ type: 'debuff', name: 'Hemorragia' }, ...b('Regeneração de sangue')]), null, 'DEBUFF mais forte continua');
 });

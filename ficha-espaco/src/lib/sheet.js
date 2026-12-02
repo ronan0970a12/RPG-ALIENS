@@ -48,32 +48,54 @@ export const effectAttr = (name) => {
   const hit = ATTR_RULES.find(([, re]) => re.test(n));
   return hit ? hit[0] : '';
 };
-export const newEffect = ({ type = 'debuff', name = '', desc = '', duration = '', attr, mod } = {}) => {
-  const e = { id: makeId(), type, name, desc, duration, source: 'mestre' };
-  const value = Number(mod?.value);
-  if (mod && value > 0) {
-    e.mod = { kind: mod.kind === 'flat' ? 'flat' : 'pct', value };
-    e.attr = attr === undefined || attr === 'auto' ? effectAttr(name) : attr;
-    if (!e.attr) delete e.mod;
+// Alvos que um efeito pode alterar: atributos (valor real) e barras (valor máximo)
+export const MOD_TARGETS = [
+  { key: 'fisico', label: 'Físico', group: 'attr' }, { key: 'foco', label: 'Foco', group: 'attr' }, { key: 'mental', label: 'Mental', group: 'attr' },
+  { key: 'resistencia', label: 'Resistência', group: 'bar' }, { key: 'mana', label: 'Mana', group: 'bar' },
+  { key: 'sangue', label: 'Sangue', group: 'bar' }, { key: 'insanidade', label: 'Insanidade', group: 'bar' },
+];
+const TARGET_KEYS = MOD_TARGETS.map((t) => t.key);
+export const targetLabel = (k) => MOD_TARGETS.find((t) => t.key === k)?.label || k;
+/** Lista de mudanças [{target, kind:'pct'|'flat', value (com sinal)}] de um efeito (aceita o formato antigo attr/mod) */
+export const effectMods = (e) => {
+  if (!e) return [];
+  if (Array.isArray(e.mods)) {
+    return e.mods.map((m) => ({ target: m?.target, kind: m?.kind === 'flat' ? 'flat' : 'pct', value: Number(m?.value) || 0 })).filter((m) => TARGET_KEYS.includes(m.target) && m.value !== 0);
   }
+  if (e.mod && e.attr) {
+    const target = e.attr === 'auto' ? effectAttr(e.name) : e.attr;
+    const v = Number(e.mod.value) || 0;
+    if (TARGET_KEYS.includes(target) && v) return [{ target, kind: e.mod.kind === 'flat' ? 'flat' : 'pct', value: e.type === 'buff' ? v : -v }];
+  }
+  return [];
+};
+export const newEffect = ({ type = 'debuff', name = '', desc = '', duration = '', mods } = {}) => {
+  const e = { id: makeId(), type, name, desc, duration, source: 'mestre' };
+  const list = effectMods({ mods: Array.isArray(mods) ? mods : [] });
+  if (list.length) e.mods = list;
   return e;
 };
-/** Descrição curta do bônus, ex.: "+10%" ou "-5 pts" */
-export const modLabel = (e) => (e?.mod && e.attr ? `${e.type === 'buff' ? '+' : '−'}${e.mod.value}${e.mod.kind === 'flat' ? ' pts' : '%'}` : '');
-/** Valores reais dos atributos já com buffs (+) e debuffs (−): base × (1 + Σ%/100) + Σ pontos */
+export const fmtMod = (m) => `${m.value > 0 ? '+' : '−'}${Math.abs(m.value)}${m.kind === 'flat' ? ' pts' : '%'} ${targetLabel(m.target)}`;
+/** Descrição curta de todas as mudanças, ex.: "+10% Físico, −5 pts Mana" */
+export const modLabel = (e) => effectMods(e).map(fmtMod).join(', ');
+const applyMods = (base, effects, target) => {
+  let pct = 0; let flat = 0;
+  (effects || []).forEach((e) => effectMods(e).forEach((m) => { if (m.target !== target) return; if (m.kind === 'flat') flat += m.value; else pct += m.value; }));
+  return Math.round(base * (1 + pct / 100) + flat);
+};
+/** Valores reais dos atributos com todos os efeitos: base × (1 + Σ%/100) + Σ pontos */
 export const effectiveAttrs = (data) => {
   const out = {};
-  ATTR_KEYS.forEach((k) => {
-    const base = Number(data?.attrs?.[k]) || 0;
-    let pct = 0; let flat = 0;
-    (data?.effects || []).forEach((e) => {
-      if (!e?.mod) return;
-      const target = e.attr === 'auto' ? effectAttr(e.name) : e.attr;
-      if (target !== k) return;
-      const v = (Number(e.mod.value) || 0) * (e.type === 'buff' ? 1 : -1);
-      if (e.mod.kind === 'flat') flat += v; else pct += v;
-    });
-    out[k] = Math.max(0, Math.round(base * (1 + pct / 100) + flat));
+  ATTR_KEYS.forEach((k) => { out[k] = Math.max(0, applyMods(Number(data?.attrs?.[k]) || 0, data?.effects, k)); });
+  return out;
+};
+/** Barras com o valor máximo já alterado pelos efeitos (o atual só é limitado a esse máximo na exibição; o mestre edita o base) */
+export const effectiveBars = (data) => {
+  const out = {};
+  BARS.forEach((b) => {
+    const bar = data?.bars?.[b.key] || { cur: 0, max: 1 };
+    const max = Math.max(1, applyMods(Number(bar.max) || 1, data?.effects, b.key));
+    out[b.key] = { ...bar, cur: Math.min(bar.cur, max), max };
   });
   return out;
 };
@@ -164,8 +186,7 @@ const BUFF_RULES = [
   [/aumento de mana|buff de mana/, { mana: 2 }],
   [/regeneracao de resistencia/, { resistencia: 2 }],
   [/aumento de resistencia|buff (de )?resistencia/, { resistencia: 2 }],
-  [/perda de insanidade|buff mental|concentrad/, { insanidade: 2 }],
-  [/adrenalin|leveza/, { resistencia: 2 }],
+  [/perda de insanidade|buff mental/, { insanidade: 2 }],
 ];
 /** Qual estado especial ('a'|'b'|'c'|'') uma barra assume pelos DEBUFFs ativos. */
 /** Com DEBUFF de Desespero/Terror/Pavor o jogador só enxerga a % da Mana (só visual: o mestre vê tudo e os valores reais não mudam). */

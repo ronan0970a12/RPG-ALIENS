@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { buyItem, drawCard, listCards, listDraws, shopOverview, subscribe, useEvolution } from '../lib/api.js';
 import { EFFECT_CATALOG } from '../lib/effects.js';
-import { ATTRS, BARS, EFFECT_PRESETS, RANKS, effectAttr, effectiveAttrs, modLabel, newEffect, pct } from '../lib/sheet.js';
+import ModsEditor from './ModsEditor.jsx';
+import { ATTRS, BARS, EFFECT_PRESETS, RANKS, effectiveAttrs, effectiveBars, modLabel, newEffect, pct } from '../lib/sheet.js';
 import { attrExpr } from '../lib/dice.js';
 import { isEvolutionCard, rarityInfo, roman } from '../lib/tarot.js';
 import { Btn, Empty, Field, Modal, fmtDate } from './ui.jsx';
@@ -15,8 +16,9 @@ function StatusTab({ ctx }) {
   const { draft, isMaster, canEdit, setSystem, doRoll } = ctx;
   const d = draft.data;
   const eff = effectiveAttrs(d);
+  const ebars = effectiveBars(d);
   const toast = useToast();
-  const [fx, setFx] = useState({ type: 'debuff', name: '', desc: '', duration: '', attr: 'auto', kind: 'pct', value: '' });
+  const [fx, setFx] = useState({ type: 'debuff', name: '', desc: '', duration: '', mods: [] });
   const [coinAmt, setCoinAmt] = useState('10');
 
   const setBar = (k) => (bar) => setSystem({ bars: { ...d.bars, [k]: bar } });
@@ -26,8 +28,8 @@ function StatusTab({ ctx }) {
   const addEffect = (e) => {
     e.preventDefault();
     if (!fx.name.trim()) { toast('Dê um nome ao estado.', { tone: 'err' }); return; }
-    setSystem({ effects: [...d.effects, newEffect({ ...fx, name: fx.name.trim(), mod: { kind: fx.kind, value: fx.value } })] });
-    setFx({ ...fx, name: '', desc: '', duration: '', value: '' });
+    setSystem({ effects: [...d.effects, newEffect({ ...fx, name: fx.name.trim() })] });
+    setFx({ ...fx, name: '', desc: '', duration: '', mods: [] });
   };
   const removeEffect = (id) => setSystem({ effects: d.effects.filter((x) => x.id !== id) });
 
@@ -46,11 +48,11 @@ function StatusTab({ ctx }) {
       </div>
 
       {isMaster ? (
-        <div className="grid2">{BARS.map((b) => <BarControl key={b.key} def={b} bar={d.bars[b.key]} canEdit effects={d.effects} onChange={setBar(b.key)} />)}</div>
+        <div className="grid2">{BARS.map((b) => <div key={b.key} className="stack-s"><BarControl def={b} bar={d.bars[b.key]} canEdit effects={d.effects} onChange={setBar(b.key)} />{ebars[b.key].max !== d.bars[b.key].max ? <small className="muted">Máximo real com efeitos: <strong>{ebars[b.key].max}</strong> (base {d.bars[b.key].max})</small> : null}</div>)}</div>
       ) : (
         <div className="card stack-s">
           <h3>Status <small className="muted">(em %)</small></h3>
-          <div className="grid2">{BARS.map((b) => <BarMeter key={b.key} def={b} bar={d.bars[b.key]} pctOnly effects={d.effects} />)}</div>
+          <div className="grid2">{BARS.map((b) => <BarMeter key={b.key} def={b} bar={ebars[b.key]} pctOnly effects={d.effects} />)}</div>
         </div>
       )}
 
@@ -86,7 +88,7 @@ function StatusTab({ ctx }) {
         <div className="chips">
           {d.effects.length ? d.effects.map((e) => (
             <span key={e.id} className={`chip fx fx-${e.type === 'buff' ? 'buff' : 'debuff'} split`}>
-              <span title={e.desc || ''}><FxIcon name={e.name} fallback={e.type === 'buff' ? '▲' : '▼'} /> {e.type === 'buff' ? 'BUFF' : 'DEBUFF'} · {e.name}{modLabel(e) ? ` · ${modLabel(e)} ${ATTRS.find((a) => a.key === (e.attr === 'auto' ? effectAttr(e.name) : e.attr))?.label || ''}` : ''}{e.duration ? ` · ${e.duration}` : ''}</span>
+              <span title={e.desc || ''}><FxIcon name={e.name} fallback={e.type === 'buff' ? '▲' : '▼'} /> {e.type === 'buff' ? 'BUFF' : 'DEBUFF'} · {e.name}{modLabel(e) ? ` · ${modLabel(e)}` : ''}{e.duration ? ` · ${e.duration}` : ''}</span>
               {isMaster ? <button type="button" onClick={() => removeEffect(e.id)} aria-label={`Remover ${e.name}`}>✕</button> : null}
             </span>
           )) : <EffectChips effects={[]} />}
@@ -114,20 +116,12 @@ function StatusTab({ ctx }) {
                 </select>
               </Field>
               <Field label="Nome"><input className="input" list="fx-presets" value={fx.name} onChange={(e) => setFx({ ...fx, name: e.target.value })} placeholder="Fraqueza, Veneno…" /></Field>
-              <Field label="Afeta" hint="Automático: escolhe pelo nome">
-                <select className="input" value={fx.attr} onChange={(e) => setFx({ ...fx, attr: e.target.value })}>
-                  <option value="auto">Automático (pelo nome)</option>{ATTRS.map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}<option value="">Nenhum</option>
-                </select>
-              </Field>
-              <Field label="Valor (vazio = sem bônus)"><input className="input" type="number" min="0" step="any" value={fx.value} onChange={(e) => setFx({ ...fx, value: e.target.value })} placeholder="10" /></Field>
-              <Field label="Valor em">
-                <select className="input" value={fx.kind} onChange={(e) => setFx({ ...fx, kind: e.target.value })}>
-                  <option value="pct">% do atributo</option><option value="flat">Pontos</option>
-                </select>
-              </Field>
               <Field label="Duração (opcional)"><input className="input" value={fx.duration} onChange={(e) => setFx({ ...fx, duration: e.target.value })} placeholder="3 turnos" /></Field>
               <Field label="Descrição (opcional)"><input className="input" value={fx.desc} onChange={(e) => setFx({ ...fx, desc: e.target.value })} /></Field>
             </div>
+            <Field label="Status afetados (opcional)" hint="Um efeito pode dar bônus em um status e penalidade em outro. Use − para diminuir.">
+              <ModsEditor value={fx.mods} onChange={(mods) => setFx({ ...fx, mods })} />
+            </Field>
             <datalist id="fx-presets">{EFFECT_PRESETS.map((p) => <option key={p} value={p} />)}</datalist>
             <div className="row end"><Btn variant="primary" type="submit">Adicionar estado</Btn></div>
           </form>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deleteCard, deleteReward, deleteShopItem, listCards, listDraws, listRewards, listShopItems, saveCard, saveReward, saveShopItem, setSystem, subscribe } from '../lib/api.js';
 import { uploadPhoto } from '../lib/image.js';
 import { RANKS, catInfo, normalizeSheet } from '../lib/sheet.js';
+import ModsEditor from './ModsEditor.jsx';
 import { PAYLOAD_FIELDS, REWARD_KINDS, RARITIES, chances, defaultWeight, isEvolutionCard, kindLabel, rarityInfo, roman } from '../lib/tarot.js';
 import { Btn, Empty, Field, Modal, fmtDate } from './ui.jsx';
 import { useToast } from './Toast.jsx';
@@ -147,7 +148,10 @@ function RewardForm({ card, reward, onClose, onSaved }) {
     if (!f.name.trim()) { toast('Dê um nome à recompensa.', { tone: 'err' }); return; }
     const payload = { ...f.payload };
     ['coins', 'qty'].forEach((k) => { if (payload[k] !== undefined) payload[k] = Math.max(0, Math.floor(Number(payload[k])) || 0); });
-    if (f.kind === 'buff') payload.modValue = Math.max(0, Number(payload.modValue) || 0);
+    if (f.kind === 'buff') {
+      payload.mods = (payload.mods || []).map((m) => ({ target: m.target, kind: m.kind === 'flat' ? 'flat' : 'pct', value: Number(m.value) || 0 })).filter((m) => m.value !== 0);
+      ['attr', 'modKind', 'modValue'].forEach((k) => delete payload[k]);
+    }
     try { await saveReward({ ...f, name: f.name.trim(), payload }); onSaved(); } catch (er) { toast(er.message, { tone: 'err' }); }
   }
   return (
@@ -180,6 +184,11 @@ function RewardForm({ card, reward, onClose, onSaved }) {
               </Field>
             ))}
           </div>
+        ) : null}
+        {f.kind === 'buff' ? (
+          <Field label="Status afetados (opcional)" hint="Ex.: +10% Físico e −5 pts Mana. Use − para diminuir.">
+            <ModsEditor value={f.payload.mods || []} onChange={(mods) => setPay('mods', mods)} />
+          </Field>
         ) : null}
         <div className="row end"><Btn onClick={onClose}>Cancelar</Btn><Btn variant="primary" type="submit">Salvar</Btn></div>
       </form>

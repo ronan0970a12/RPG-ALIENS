@@ -21,7 +21,7 @@ React 18 + Vite (JavaScript) · Supabase (login, Postgres, Storage, Realtime) ·
 
 ### 1) Supabase
 1. Crie um projeto em supabase.com.
-2. No **SQL Editor**, rode **na ordem**: `sql/01_tabelas.sql`, `sql/02_funcoes_e_rls.sql`, `sql/03_storage.sql`, `sql/04_rpcs_e_realtime.sql`, **`sql/05_sistema.sql`** (Sistema, loja e cartas). Opcional: `sql/07_correcao_party.sql` (só se você já tinha rodado o 02 antes: corrige o erro ao criar party). **`sql/09_efeitos_com_valor.sql`** (cartas de buff/debuff com valor em % ou pontos; seguro rodar de novo). Opcional: `sql/06_exemplo_loja_cartas.sql` (um item e a carta "The Earth" de exemplo).
+2. No **SQL Editor**, rode **na ordem**: `sql/01_tabelas.sql`, `sql/02_funcoes_e_rls.sql`, `sql/03_storage.sql`, `sql/04_rpcs_e_realtime.sql`, **`sql/05_sistema.sql`** (Sistema, loja e cartas). Opcional: `sql/07_correcao_party.sql` (só se você já tinha rodado o 02 antes: corrige o erro ao criar party). **`sql/10_efeitos_multiplos.sql`** (cartas de buff/debuff com vários status; seguro rodar de novo). Opcional: `sql/06_exemplo_loja_cartas.sql` (um item e a carta "The Earth" de exemplo).
 3. Em **Authentication → Providers**, deixe E-mail/senha ligado. Em **Authentication → URL Configuration**, coloque o endereço do seu site (Vercel) em *Site URL* e em *Redirect URLs* (necessário para “Esqueci minha senha”).
 4. Crie sua conta no app e depois torne-se mestre rodando no SQL Editor:
    ```sql
@@ -85,7 +85,7 @@ Os estados especiais ligam sozinhos quando o mestre adiciona um **DEBUFF** com c
 
 Com mais de um DEBUFF na mesma barra, vale o mais grave (ordem em `SPECIAL_PRIORITY`, `src/lib/sheet.js`). Cada estado é uma letra (a, b, c… k) que aponta para o arquivo 9, 10, 11… 19 da barra.
 
-**BUFF na barra:** um BUFF da barra aparece sozinho (ícone do BUFF no lugar da imagem da %, com o nome ao lado), mesmo sem DEBUFF. **BUFF maior que o DEBUFF:** cada DEBUFF tem uma gravidade (1 leve, 2 média, 3 grave; `SPECIAL_SEVERITY`) e cada BUFF uma força por barra (`BUFF_RULES`). Se a força do BUFF for **maior** que a gravidade do DEBUFF, a barra mantém a imagem normal (o BUFF prevalece); empate ou menor, o DEBUFF continua. Ex.: *Regeneração de sangue* (2) vence *Sangramento* (1), mas não *Hemorragia* (2) nem *Veneno necrosante* (3); *Regeneração de sangue menor* (1) não vence nem o Sangramento. BUFFs que contam: Regeneração de sangue/mana/resistência (e "menor"), Aumento de sangue/mana/resistência, Buff de saúde/mana/resistência (Sangue, Mana e Resistência) e Perda de insanidade/Buff mental/Concentrado (Insanidade), Adrenalina/Leveza (Resistência). BUFF de uma barra não afeta as outras.
+**BUFF na barra:** um BUFF da barra aparece sozinho (ícone do BUFF no lugar da imagem da %, com o nome ao lado), mesmo sem DEBUFF. **BUFF maior que o DEBUFF:** cada DEBUFF tem uma gravidade (1 leve, 2 média, 3 grave; `SPECIAL_SEVERITY`) e cada BUFF uma força por barra (`BUFF_RULES`). Se a força do BUFF for **maior** que a gravidade do DEBUFF, a barra mantém a imagem normal (o BUFF prevalece); empate ou menor, o DEBUFF continua. Ex.: *Regeneração de sangue* (2) vence *Sangramento* (1), mas não *Hemorragia* (2) nem *Veneno necrosante* (3); *Regeneração de sangue menor* (1) não vence nem o Sangramento. BUFFs que contam: Regeneração de sangue/mana/resistência (e "menor"), Aumento de sangue/mana/resistência, Buff de saúde/mana/resistência (Sangue, Mana e Resistência) e Perda de insanidade/Buff mental (Insanidade). Os demais BUFFs (dano, velocidade, defesa, Adrenalina, Leveza, Concentrado, Sorte etc.) não mexem nas barras. Regeneração "menor" tem força 1 e nunca vence um DEBUFF. BUFF de uma barra não afeta as outras.
 
 Ao remover o DEBUFF, a barra volta a seguir só a %. As regras ficam em `DEBUFF_RULES` (`src/lib/sheet.js`).
 
@@ -105,8 +105,8 @@ Para o mestre, **Escolher por ícone** (em Sistema → Status) lista todos: clic
 ### Ícones dos atributos
 Físico, Foco e Mental têm ícone em `public/attrs/<fisico|foco|mental>.webp` (fundo transparente), exibido nos cartões de atributo, nos botões de rolagem, em Sistema → Atributos e na ficha de leitura (`AttrIcon`, em `src/components/sections.jsx`).
 
-## Buffs/debuffs que mudam os atributos
-- Em **Sistema → Status → Adicionar estado** o mestre escolhe **Afeta** (Automático/Físico/Foco/Mental/Nenhum), o **Valor** e se é **% ou Pontos**. Ex.: BUFF "Aumento de força" +10% com Físico 100 → todos veem **110** (▲). DEBUFF subtrai (▼). Valor vazio = efeito sem bônus.
-- Cálculo: `base × (1 + Σ%/100) + Σpontos`, arredondado, mínimo 0. O mestre edita o valor **base**; o valor real aparece ao lado. As rolagens (1d20+Físico…) usam o valor real.
-- **Automático** escolhe o atributo pelo nome (Físico: força, resistência, velocidade, defesa, fraqueza, lentidão…; Mental: concentrado, controle Esper, terror…; Foco: alcance, perfuração, ricochete, crítico…). É uma sugestão minha; troque em "Afeta" quando quiser. Tabela em `ATTR_RULES` (`src/lib/sheet.js`).
-- **Cartas**: recompensa tipo Buff/Debuff ganhou Afeta/Valor/% ou pontos; o `draw_card` (sql/09) copia isso para a ficha do jogador.
+## Buffs/debuffs que mudam status
+- Em **Sistema → Status → Adicionar estado**, "Status afetados" deixa o mestre adicionar **uma ou mais linhas**: status (Físico, Foco, Mental, Resistência, Mana, Sangue, Insanidade) + valor **positivo ou negativo** + **% ou pontos**. Ex. de droga (BUFF): +10% Físico, −5 pts Mental, −20% Mana. O tipo BUFF/DEBUFF é só o rótulo/ícone; cada linha tem seu próprio sinal.
+- **Atributos** (Físico/Foco/Mental): o valor real vira `base × (1 + Σ%/100) + Σpontos` (mín. 0). Ex.: 100 com +10% → todos veem **110** (▲). Rolagens (1d20+Físico) usam o valor real. O mestre edita o valor base e vê o real ao lado.
+- **Barras** (Resistência/Mana/Sangue/Insanidade): o efeito altera o **valor máximo** (mín. 1); o valor atual não muda (só é limitado ao novo máximo na exibição). A % e a imagem da barra usam o máximo real. O mestre edita o base e vê "Máximo real com efeitos". Esta interpretação (máximo, não valor atual) é decisão minha.
+- **Cartas**: recompensa Buff/Debuff tem o mesmo editor; `draw_card` (sql/10) copia a lista para a ficha. Efeitos antigos (campos `attr`/`mod`) continuam funcionando.

@@ -60,3 +60,10 @@ test('combinação: partes limpas, sem aninhar combinação e com resumo', () =>
   assert.ok(REWARD_KINDS.some((k) => k.id === 'combo') && !PART_KINDS.some((k) => k.id === 'combo'));
   assert.equal(rewardSummary({ kind: 'combo', payload: pl }), 'Estado + Evolução de habilidade + Habilidade nova + Moedas');
 });
+
+import { cardArt } from '../src/lib/tarot.js';
+import { existsSync } from 'node:fs';
+test('arte da carta IV existe e cartas sem arte devolvem vazio', () => {
+  assert.equal(cardArt(4), 'cards/4.webp'); assert.ok(existsSync(new URL('../public/cards/4.webp', import.meta.url)));
+  assert.equal(cardArt(5), '');
+});

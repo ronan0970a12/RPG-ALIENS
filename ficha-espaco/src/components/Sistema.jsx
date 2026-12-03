@@ -4,10 +4,10 @@ import { EFFECT_CATALOG, fxPath } from '../lib/effects.js';
 import ModsEditor from './ModsEditor.jsx';
 import { ATTRS, BARS, EFFECT_PRESETS, RANKS, effectiveAttrs, effectiveBars, modLabel, newEffect, pct } from '../lib/sheet.js';
 import { attrExpr } from '../lib/dice.js';
-import { HIGH_RARITIES, PART_KINDS, isEvolutionCard, rarityInfo, roman } from '../lib/tarot.js';
+import { cardArt, HIGH_RARITIES, PART_KINDS, isEvolutionCard, rarityInfo, roman } from '../lib/tarot.js';
 import { Btn, Empty, Field, Modal, fmtDate } from './ui.jsx';
 import { useToast } from './Toast.jsx';
-import { AttrIcon, BarControl, BarMeter, EffectChips, FxIcon, attrPct } from './sections.jsx';
+import { AttrIcon, BarControl, BarMeter, CardBadge, EffectChips, FxIcon, attrPct } from './sections.jsx';
 
 const TABS = [['status', 'Status'], ['inventario', 'Inventário'], ['loja', 'Loja'], ['cartas', 'Cartas']];
 
@@ -88,7 +88,7 @@ function StatusTab({ ctx }) {
         <div className="chips">
           {d.effects.length ? d.effects.map((e) => (
             <span key={e.id} className={`chip fx fx-${e.type === 'buff' ? 'buff' : 'debuff'} split`}>
-              <span title={e.desc || ''}><FxIcon name={e.name} fallback={e.type === 'buff' ? '▲' : '▼'} /> {e.type === 'buff' ? 'BUFF' : 'DEBUFF'} · {e.name}{modLabel(e) ? ` · ${modLabel(e)}` : ''}{e.duration ? ` · ${e.duration}` : ''}</span>
+              <span title={e.desc || ''}>{e.card && cardArt(e.card) ? <CardBadge n={e.card} size={26} label={false} /> : <FxIcon name={e.name} fallback={e.type === 'buff' ? '▲' : '▼'} />} {e.type === 'buff' ? 'BUFF' : 'DEBUFF'} · {e.name}{modLabel(e) ? ` · ${modLabel(e)}` : ''}{e.duration ? ` · ${e.duration}` : ''}</span>
               {isMaster ? <button type="button" onClick={() => removeEffect(e.id)} aria-label={`Remover ${e.name}`}>✕</button> : null}
             </span>
           )) : <EffectChips effects={[]} />}
@@ -177,6 +177,7 @@ function InventoryTab({ ctx }) {
                 <span className="chip">x{it.qty || 1}</span>
                 {it.kind === 'evolucao' ? <span className="chip fx fx-buff">Rank {it.from} → {it.to}</span> : null}
                 {it.desc ? <p className="muted">{it.desc}</p> : null}
+                {it.card ? <CardBadge n={it.card} /> : null}
               </div>
               {it.kind === 'evolucao' && canEdit ? <Btn size="sm" variant="primary" onClick={() => setEvo(it)}>Usar</Btn> : null}
               {isMaster ? <Btn size="sm" variant="danger" onClick={() => setSystem({ inventory: d.inventory.filter((x) => x.id !== it.id) })} aria-label="Remover do inventário">✕</Btn> : null}
@@ -265,6 +266,7 @@ function DrawResult({ res, onClose }) {
   return (
     <Modal title={`${roman(res.card.number)} · ${res.card.name}`} onClose={onClose}>
       <div className={`reveal rar-${rar.id}`}>
+        {cardArt(res.card.number) ? <img className="reveal-art" src={`${import.meta.env.BASE_URL || '/'}${cardArt(res.card.number)}`} alt="" /> : null}
         <small className="rar-label">{res.reward.kind === 'nada' ? 'Azar' : rar.label}</small>
         <h2>{res.reward.name}</h2>
         {res.reward.description ? <p>{res.reward.description}</p> : null}

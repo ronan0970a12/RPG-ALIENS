@@ -277,3 +277,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 @media (max-width:420px){.mods-row{grid-template-columns:1fr 1fr}.mods-x{grid-column:span 2}}
 
 .part-box{border-style:dashed}.reveal-parts{text-align:left}.rar-divino.reveal{animation:divglow 2.2s ease-in-out infinite alternate}@keyframes divglow{from{box-shadow:0 0 30px #fff2b055}to{box-shadow:0 0 70px #fff2b0aa}}
+
+.card-badge{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:2px 8px 2px 3px;border:1px solid rgba(255,201,61,.55);border-radius:8px;background:rgba(255,201,61,.08);vertical-align:middle}
+.card-badge img{border-radius:4px;display:block;width:auto}.card-badge small{color:#ffc93d;font-weight:700;letter-spacing:.04em}
+.chip .card-badge{margin:0;padding:0;border:0;background:none}
+.reveal-art{display:block;margin:0 auto 10px;max-height:190px;border-radius:10px;box-shadow:0 6px 24px #0008}

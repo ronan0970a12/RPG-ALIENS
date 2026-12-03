@@ -93,3 +93,7 @@ export function rewardSummary(r) {
   const parts = r.payload?.parts || [];
   return parts.length ? parts.map((x) => (PART_KINDS.find((k) => k.id === x.kind)?.label || x.kind).replace(/ \(.*\)/, '')).join(' + ') : 'Combinação vazia';
 }
+
+/** Cartas que já têm arte em public/cards/<número>.webp (as demais mostram só o selo 🎴). */
+export const CARD_ART = [4];
+export const cardArt = (n) => (CARD_ART.includes(Number(n)) ? `cards/${Number(n)}.webp` : '');

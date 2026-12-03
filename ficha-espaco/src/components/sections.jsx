@@ -8,6 +8,7 @@ import { Btn, Empty, Field, fmtDate } from './ui.jsx';
 import { useToast } from './Toast.jsx';
 import PhotoBox from './PhotoBox.jsx';
 import CardCanvas, { cardState } from './CardCanvas.jsx';
+import { cardArt, roman } from '../lib/tarot.js';
 import { effectIcon, fxPath } from '../lib/effects.js';
 
 const BASE = import.meta.env.BASE_URL || '/';
@@ -71,6 +72,18 @@ export function AttrIcon({ k, size = 36 }) {
 }
 
 // ---------- estados (BUFF/DEBUFF) ----------
+/** Selo "veio de uma carta": miniatura da arte (se houver) + número romano */
+export function CardBadge({ n, size = 34, label = true }) {
+  if (!n) return null;
+  const art = cardArt(n);
+  return (
+    <span className="card-badge" title={`Ganho no sorteio da carta ${roman(n)}`}>
+      {art ? <img src={`${BASE}${art}`} height={size} alt="" draggable="false" /> : <span aria-hidden="true">🎴</span>}
+      {label ? <small>Carta {roman(n)}</small> : null}
+    </span>
+  );
+}
+
 export function FxIcon({ name, fallback, size = 20 }) {
   const id = effectIcon(name);
   return id ? <img className="fx-ico" src={`${BASE}${fxPath(id)}`} width={size} height={size} alt="" aria-hidden="true" draggable="false" /> : <span aria-hidden="true">{fallback}</span>;
@@ -80,7 +93,7 @@ export function EffectChips({ effects, empty = 'Sem estados ativos' }) {
   if (!effects?.length) return <span className="chip">{empty}</span>;
   return effects.map((e) => (
     <span key={e.id} className={`chip fx fx-${e.type === 'buff' ? 'buff' : 'debuff'}`} title={e.desc || ''}>
-      <FxIcon name={e.name} fallback={e.type === 'buff' ? '▲' : '▼'} /> {e.name}{e.duration ? ` · ${e.duration}` : ''}
+      {e.card && cardArt(e.card) ? <CardBadge n={e.card} size={26} label={false} /> : <FxIcon name={e.name} fallback={e.type === 'buff' ? '▲' : '▼'} />} {e.name}{e.duration ? ` · ${e.duration}` : ''}
     </span>
   ));
 }
@@ -291,6 +304,7 @@ function ItemRow({ def, item, index, total, canEdit, onPatch, onMove, onRemove }
         ) : null}
       </div>
       <textarea className="input" rows={2} placeholder="Descrição" value={item.desc} readOnly={!canEdit} onChange={(e) => onPatch({ desc: e.target.value })} aria-label="Descrição" />
+      {item.card ? <CardBadge n={item.card} /> : null}
     </li>
   );
 }

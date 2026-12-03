@@ -67,3 +67,10 @@ test('arte da carta IV existe e cartas sem arte devolvem vazio', () => {
   assert.equal(cardArt(4), 'cards/4.webp'); assert.ok(existsSync(new URL('../public/cards/4.webp', import.meta.url)));
   assert.equal(cardArt(5), '');
 });
+
+import { MAX_SPINS, maxSpins, clampSpins } from '../src/lib/tarot.js';
+test('giros: máximo 10, limitado pelas moedas', () => {
+  assert.equal(MAX_SPINS, 10);
+  assert.equal(maxSpins(1000, 50), 10); assert.equal(maxSpins(120, 50), 2); assert.equal(maxSpins(49, 50), 0); assert.equal(maxSpins(0, 0), 10);
+  assert.equal(clampSpins(99), 10); assert.equal(clampSpins(0), 1); assert.equal(clampSpins('4', 3), 3); assert.equal(clampSpins(5, 0), 1);
+});

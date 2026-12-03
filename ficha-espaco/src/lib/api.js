@@ -161,6 +161,7 @@ export async function saveReward(r) {
 }
 export const deleteReward = async (id) => ok(await supabase.from('tarot_rewards').delete().eq('id', id));
 export const drawCard = async (charId, cardId) => ok(await supabase.rpc('draw_card', { p_char: charId, p_card: cardId }));
+export const drawCards = async (charId, cardId, count) => ok(await supabase.rpc('draw_cards', { p_char: charId, p_card: cardId, p_count: count }));
 export async function listDraws({ characterId, limit = 30 } = {}) {
   let q = supabase.from('tarot_draws').select('*').order('created_at', { ascending: false }).limit(limit);
   if (characterId) q = q.eq('character_id', characterId);

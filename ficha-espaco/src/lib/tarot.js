@@ -97,3 +97,15 @@ export function rewardSummary(r) {
 /** Cartas que já têm arte em public/cards/<número>.webp (as demais mostram só o selo 🎴). */
 export const CARD_ART = [4];
 export const cardArt = (n) => (CARD_ART.includes(Number(n)) ? `cards/${Number(n)}.webp` : '');
+
+/** Máximo de cartas puxadas de uma vez */
+export const MAX_SPINS = 10;
+/** Quantas cartas o jogador consegue puxar com as moedas que tem (0 a 10). */
+export const maxSpins = (coins, price) => {
+  const p = Math.max(0, Number(price) || 0);
+  const c = Math.max(0, Math.floor(Number(coins) || 0));
+  return p === 0 ? MAX_SPINS : Math.min(MAX_SPINS, Math.floor(c / p));
+};
+export const clampSpins = (n, max = MAX_SPINS) => Math.max(1, Math.min(Math.floor(Number(n)) || 1, Math.max(1, max)));
+/** Ordem de raridade (da mais rara para a mais comum), usada para destacar o melhor prêmio */
+export const rarityRank = (id) => RARITIES.findIndex((r) => r.id === id);

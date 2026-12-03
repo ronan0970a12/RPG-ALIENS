@@ -74,12 +74,11 @@ export function AttrIcon({ k, size = 36 }) {
 // ---------- estados (BUFF/DEBUFF) ----------
 /** Selo "veio de uma carta": miniatura da arte (se houver) + número romano */
 export function CardBadge({ n, size = 34, label = true }) {
-  if (!n) return null;
   const art = cardArt(n);
   return (
-    <span className="card-badge" title={`Ganho no sorteio da carta ${roman(n)}`}>
+    <span className="card-badge" title={n ? `Ganho no sorteio da carta ${roman(n)}` : 'Ganho no sorteio de uma carta'}>
       {art ? <img src={`${BASE}${art}`} height={size} alt="" draggable="false" /> : <span aria-hidden="true">🎴</span>}
-      {label ? <small>Carta {roman(n)}</small> : null}
+      {label ? <small>{n ? `Carta ${roman(n)}` : 'Sorteio de carta'}</small> : null}
     </span>
   );
 }
@@ -93,7 +92,7 @@ export function EffectChips({ effects, empty = 'Sem estados ativos' }) {
   if (!effects?.length) return <span className="chip">{empty}</span>;
   return effects.map((e) => (
     <span key={e.id} className={`chip fx fx-${e.type === 'buff' ? 'buff' : 'debuff'}`} title={e.desc || ''}>
-      {e.card && cardArt(e.card) ? <CardBadge n={e.card} size={26} label={false} /> : <FxIcon name={e.name} fallback={e.type === 'buff' ? '▲' : '▼'} />} {e.name}{e.duration ? ` · ${e.duration}` : ''}
+      {e.card || e.source === 'carta' ? <CardBadge n={e.card} size={26} label={false} /> : <FxIcon name={e.name} fallback={e.type === 'buff' ? '▲' : '▼'} />} {e.name}{e.duration ? ` · ${e.duration}` : ''}
     </span>
   ));
 }

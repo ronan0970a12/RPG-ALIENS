@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { buyItem, drawCard, listCards, listDraws, shopOverview, subscribe, useEvolution } from '../lib/api.js';
+import { buyItem, drawCard, drawCards, listCards, listDraws, shopOverview, subscribe, useEvolution } from '../lib/api.js';
 import { EFFECT_CATALOG, fxPath } from '../lib/effects.js';
 import ModsEditor from './ModsEditor.jsx';
 import { ATTRS, BARS, EFFECT_PRESETS, RANKS, effectiveAttrs, effectiveBars, modLabel, newEffect, pct } from '../lib/sheet.js';
 import { attrExpr } from '../lib/dice.js';
-import { cardArt, HIGH_RARITIES, PART_KINDS, isEvolutionCard, rarityInfo, roman } from '../lib/tarot.js';
+import { MAX_SPINS, cardArt, clampSpins, maxSpins, rarityRank, HIGH_RARITIES, PART_KINDS, isEvolutionCard, rarityInfo, roman } from '../lib/tarot.js';
 import { Btn, Empty, Field, Modal, fmtDate } from './ui.jsx';
 import { useToast } from './Toast.jsx';
 import { AttrIcon, BarControl, BarMeter, CardBadge, EffectChips, FxIcon, attrPct } from './sections.jsx';
@@ -88,7 +88,7 @@ function StatusTab({ ctx }) {
         <div className="chips">
           {d.effects.length ? d.effects.map((e) => (
             <span key={e.id} className={`chip fx fx-${e.type === 'buff' ? 'buff' : 'debuff'} split`}>
-              <span title={e.desc || ''}>{e.card && cardArt(e.card) ? <CardBadge n={e.card} size={26} label={false} /> : <FxIcon name={e.name} fallback={e.type === 'buff' ? '▲' : '▼'} />} {e.type === 'buff' ? 'BUFF' : 'DEBUFF'} · {e.name}{modLabel(e) ? ` · ${modLabel(e)}` : ''}{e.duration ? ` · ${e.duration}` : ''}</span>
+              <span title={e.desc || ''}>{e.card || e.source === 'carta' ? <CardBadge n={e.card} size={26} label={false} /> : <FxIcon name={e.name} fallback={e.type === 'buff' ? '▲' : '▼'} />} {e.type === 'buff' ? 'BUFF' : 'DEBUFF'} · {e.name}{modLabel(e) ? ` · ${modLabel(e)}` : ''}{e.duration ? ` · ${e.duration}` : ''}</span>
               {isMaster ? <button type="button" onClick={() => removeEffect(e.id)} aria-label={`Remover ${e.name}`}>✕</button> : null}
             </span>
           )) : <EffectChips effects={[]} />}
@@ -285,6 +285,53 @@ function DrawResult({ res, onClose }) {
   );
 }
 
+function SpinModal({ card, coins, onClose, onPlay }) {
+  const max = maxSpins(coins, card.price);
+  const [n, setN] = useState(1);
+  const qty = clampSpins(n, max);
+  const ten = max >= MAX_SPINS;
+  return (
+    <Modal title="Apostar nesta carta?" onClose={onClose}>
+      <p><strong>{roman(card.number)} · {card.name}</strong> custa <strong>{card.price} 🪙</strong> por giro. O resultado é sorteado e não dá para devolver.</p>
+      {card.description ? <p className="muted">{card.description}</p> : null}
+      <div className="stack-s spin-box">
+        <div className="row wrap"><label htmlFor="spin-range" className="grow"><strong>Quantas cartas puxar:</strong> <span className="chip big">{qty}x</span></label><span className="chip coin">Total: {qty * card.price} 🪙</span></div>
+        <input id="spin-range" className="spin-range" type="range" min="1" max={MAX_SPINS} step="1" value={qty} onChange={(e) => setN(clampSpins(e.target.value, max))} aria-valuetext={`${qty} cartas`} />
+        <div className="spin-scale" aria-hidden="true">{Array.from({ length: MAX_SPINS }, (_, i) => <span key={i} className={i + 1 > max ? 'off' : ''}>{i + 1}</span>)}</div>
+        <p className="hint">Máximo de {MAX_SPINS} por vez{max < MAX_SPINS ? ` — com suas moedas dá para ${max}` : ''}.</p>
+      </div>
+      <div className="row end wrap">
+        <Btn onClick={onClose}>Cancelar</Btn>
+        <Btn onClick={() => onPlay(1)}>Girar 1x ({card.price} 🪙)</Btn>
+        <Btn disabled={!ten} onClick={() => onPlay(MAX_SPINS)}>Girar 10x ({card.price * MAX_SPINS} 🪙)</Btn>
+        <Btn variant="primary" disabled={max < 1} onClick={() => onPlay(qty)}>Apostar {qty}x</Btn>
+      </div>
+    </Modal>
+  );
+}
+
+function MultiResult({ res, onClose }) {
+  const list = res.rewards || [];
+  const score = (r) => (r.kind === 'nada' ? -1 : rarityRank(r.rarity));
+  const best = list.reduce((a, r) => (a == null || score(r) > score(a) ? r : a), null);
+  const rar = rarityInfo(best?.rarity);
+  return (
+    <Modal title={`${roman(res.card.number)} · ${res.card.name} — ${list.length} giros`} onClose={onClose} wide>
+      {cardArt(res.card.number) ? <img className="reveal-art" src={`${import.meta.env.BASE_URL || '/'}${cardArt(res.card.number)}`} alt="" /> : null}
+      {best && best.kind !== 'nada' ? <p className={`reveal rar-${rar.id} best-prize`}><small className="rar-label">Melhor prêmio · {rar.label}</small><br /><strong>{best.name}</strong></p> : null}
+      <ul className="plain-list multi-list">
+        {list.map((r, i) => (
+          <li key={i} className={`row wrap rar-${r.rarity}`}>
+            <span className="chip rar-chip">{r.kind === 'nada' ? 'Azar' : rarityInfo(r.rarity).label}</span>
+            <span className="grow"><strong>{r.name}</strong>{r.kind === 'combo' ? <small className="muted"> · {(r.payload?.parts || []).length} recompensas juntas</small> : r.kind === 'moedas' ? <small className="muted"> · +{r.payload?.coins || 0} 🪙</small> : null}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="row end"><Btn variant="primary" onClick={onClose}>Ok</Btn></div>
+    </Modal>
+  );
+}
+
 function CardsTab({ ctx }) {
   const { draft, canEdit, id, runSystemRpc } = ctx;
   const d = draft.data;
@@ -300,12 +347,12 @@ function CardsTab({ ctx }) {
   }, [id, toast]);
   useEffect(() => { load(); return subscribe(`cards-${id}`, [{ table: 'tarot_cards' }], () => load()); }, [load, id]);
 
-  async function play(card) {
+  async function play(card, count = 1) {
     setConfirm(null);
     setBusy(true);
     try {
-      const out = await runSystemRpc(() => drawCard(id, card.id));
-      setResult(out);
+      const out = await runSystemRpc(() => (count > 1 ? drawCards(id, card.id, count) : drawCard(id, card.id)));
+      setResult(count > 1 ? { ...out, multi: true } : out);
       load();
     } catch (e) { toast(e.message, { tone: 'err' }); } finally { setBusy(false); }
   }
@@ -330,14 +377,8 @@ function CardsTab({ ctx }) {
           </ul>
         </div>
       ) : null}
-      {confirm ? (
-        <Modal title="Apostar nesta carta?" onClose={() => setConfirm(null)}>
-          <p><strong>{roman(confirm.number)} · {confirm.name}</strong> custa <strong>{confirm.price} 🪙</strong>. O resultado é sorteado e não dá para devolver.</p>
-          {confirm.description ? <p className="muted">{confirm.description}</p> : null}
-          <div className="row end"><Btn onClick={() => setConfirm(null)}>Cancelar</Btn><Btn variant="primary" onClick={() => play(confirm)}>Apostar</Btn></div>
-        </Modal>
-      ) : null}
-      {result ? <DrawResult res={result} onClose={() => setResult(null)} /> : null}
+      {confirm ? <SpinModal card={confirm} coins={d.coins} onClose={() => setConfirm(null)} onPlay={(n) => play(confirm, n)} /> : null}
+      {result ? (result.multi ? <MultiResult res={result} onClose={() => setResult(null)} /> : <DrawResult res={result} onClose={() => setResult(null)} />) : null}
     </div>
   );
 }

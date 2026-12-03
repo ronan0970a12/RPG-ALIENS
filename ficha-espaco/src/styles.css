@@ -282,3 +282,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .card-badge img{border-radius:4px;display:block;width:auto}.card-badge small{color:#ffc93d;font-weight:700;letter-spacing:.04em}
 .chip .card-badge{margin:0;padding:0;border:0;background:none}
 .reveal-art{display:block;margin:0 auto 10px;max-height:190px;border-radius:10px;box-shadow:0 6px 24px #0008}
+
+.spin-box{padding:10px 0}.spin-range{width:100%;accent-color:#c36bff;height:28px}
+.spin-scale{display:flex;justify-content:space-between;font-size:.78rem;color:#aab;padding:0 6px}.spin-scale .off{opacity:.3}
+.best-prize{padding:10px;text-align:center}.multi-list li{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08)}.multi-list .rar-chip{color:var(--rc);border-color:var(--rc)}

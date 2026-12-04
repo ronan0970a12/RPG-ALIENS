@@ -1,5 +1,5 @@
 -- 13: apostar em até 10 cartas de uma vez (tudo ou nada: se faltar moeda, nenhum giro é feito).
--- Usa a função draw_card do 12, então rode o 12 antes. Seguro rodar de novo.
+-- Usa a função draw_card do 14, então rode o 14 antes. Seguro rodar de novo.
 create or replace function public.draw_cards(p_char uuid, p_card uuid, p_count integer)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare

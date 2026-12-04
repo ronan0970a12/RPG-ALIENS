@@ -21,7 +21,7 @@ React 18 + Vite (JavaScript) · Supabase (login, Postgres, Storage, Realtime) ·
 
 ### 1) Supabase
 1. Crie um projeto em supabase.com.
-2. No **SQL Editor**, rode **na ordem**: `sql/01_tabelas.sql`, `sql/02_funcoes_e_rls.sql`, `sql/03_storage.sql`, `sql/04_rpcs_e_realtime.sql`, **`sql/05_sistema.sql`** (Sistema, loja e cartas). Opcional: `sql/07_correcao_party.sql` (só se você já tinha rodado o 02 antes: corrige o erro ao criar party). **`sql/14_buffs_nao_acumulam.sql`** (cartas: raridades Mítico/Secreto/Divino, recompensa "Combinação" e buffs com vários status; seguro rodar de novo). Opcional: `sql/06_exemplo_loja_cartas.sql` (um item e a carta "The Earth" de exemplo).
+2. No **SQL Editor**, rode **na ordem**: `sql/01_tabelas.sql`, `02_funcoes_e_rls.sql`, `03_storage.sql`, `04_rpcs_e_realtime.sql`, `05_sistema.sql` e **`06_cartas.sql`** (cartas atuais). Opcional: `07_opcional_exemplo_loja_cartas.sql`. Já instalou antes? Rode só o `06_cartas.sql` (seguro rodar de novo). Detalhes em `sql/LEIA-ME.md`.
 3. Em **Authentication → Providers**, deixe E-mail/senha ligado. Em **Authentication → URL Configuration**, coloque o endereço do seu site (Vercel) em *Site URL* e em *Redirect URLs* (necessário para “Esqueci minha senha”).
 4. Crie sua conta no app e depois torne-se mestre rodando no SQL Editor:
    ```sql
@@ -43,7 +43,7 @@ Suba a pasta para o GitHub, importe no Vercel (preset **Vite**) e cadastre em *S
 
 ## Estrutura
 ```
-sql/                  tabelas, RLS, Storage, funções (RPC) e Realtime
+sql/                  01–05 base e sistema · 06_cartas (cartas atuais) · 07 exemplo · LEIA-ME.md
 src/lib/              dice.js (dados) · translit.js · sheet.js (regras) · card.js · image.js · api.js · useCharacter.js
 src/components/       telas e seções (Sheet, Home, Master, Party, ReadView…)
 public/               banner.jpg, space.mp4, manifest e service worker
@@ -112,12 +112,13 @@ Físico, Foco e Mental têm ícone em `public/attrs/<fisico|foco|mental>.webp` (
 - Em **Sistema → Status → Adicionar estado**, "Status afetados" deixa o mestre adicionar **uma ou mais linhas**: status (Físico, Foco, Mental, Resistência, Mana, Sangue, Insanidade) + valor **positivo ou negativo** + **% ou pontos**. Ex. de droga (BUFF): +10% Físico, −5 pts Mental, −20% Mana. O tipo BUFF/DEBUFF é só o rótulo/ícone; cada linha tem seu próprio sinal.
 - **Atributos** (Físico/Foco/Mental): o valor real vira `base × (1 + Σ%/100) + Σpontos` (mín. 0). Ex.: 100 com +10% → todos veem **110** (▲). Rolagens (1d20+Físico) usam o valor real. O mestre edita o valor base e vê o real ao lado.
 - **Barras** (Resistência/Mana/Sangue/Insanidade): o efeito altera o **valor máximo** (mín. 1); o valor atual não muda (só é limitado ao novo máximo na exibição). A % e a imagem da barra usam o máximo real. O mestre edita o base e vê "Máximo real com efeitos". Esta interpretação (máximo, não valor atual) é decisão minha.
-- **Cartas**: recompensa Buff/Debuff tem o mesmo editor; `draw_card` (sql/14) copia a lista para a ficha. Efeitos antigos (campos `attr`/`mod`) continuam funcionando.
+- **Cartas**: recompensa Buff/Debuff tem o mesmo editor; `draw_card` (sql/06_cartas.sql) copia a lista para a ficha. Efeitos antigos (campos `attr`/`mod`) continuam funcionando.
 
 ## Cartas: combinações, raridades e liberação
 - **Raridades:** Comum, Incomum, Raro, Épico, Lendário e as novas **Mítico, Secreto e Divino** (pesos sugeridos 0,5 / 0,25 / 0,1; o mestre pode mudar o peso de cada recompensa).
 - **Combinação:** na recompensa, tipo "Combinação (várias recompensas juntas)" → adicione partes: Estado (BUFF/DEBUFF com vários status), Evolução de habilidade, Habilidade nova, Item e Moedas (até 12). Quando sorteada, **todas** vêm juntas para a ficha. Uma combinação não contém outra combinação.
 - **Liberada para compra:** na lista de cartas há o botão **Ocultar/Liberar** (e o campo no editor). Carta oculta não aparece para os jogadores e o servidor recusa a aposta.
 - **Origem da carta:** tudo que vem de um sorteio (estado/BUFF, skill, item, evolução) leva o número da carta (`card`). Estados com arte mostram a **arte da carta como ícone**; skills, itens e evoluções ganham o selo "Carta IV" com a miniatura. A arte fica em `public/cards/<número>.webp` (hoje só a IV · The Emperor; para outra carta, coloque o arquivo e inclua o número em `CARD_ART` em `src/lib/tarot.js`; sem arte aparece o selo 🎴).
-- **Giros:** ao tocar numa carta, o jogador escolhe **Girar 1x**, **Girar 10x** ou arrasta a barra de 1 a 10 e toca em **Apostar Nx** (máximo 10 por vez, limitado pelas moedas; mostra o total). Vários giros são tudo-ou-nada no servidor (`draw_cards`, **sql/13**); 1 giro usa o `draw_card` de sempre. O resultado de vários giros lista todos os prêmios e destaca o melhor.
-- **Buffs de carta não acumulam:** para cada **carta + status + sinal (buff ou debuff)** só um valor conta. Raridade **maior** substitui o anterior (o antigo perde só aquele status); raridade **igual ou menor** não conta (o estado nem é adicionado se todos os status dele foram recusados). Status diferentes contam juntos, e **cartas diferentes** (1, 2, 3, 4…) contam separadas. Vale só para estados vindos de carta (`sql/14`); estados criados à mão pelo mestre continuam acumulando.
+- **Giros:** ao tocar numa carta, o jogador escolhe **Girar 1x**, **Girar 10x** ou arrasta a barra de 1 a 10 e toca em **Apostar Nx** (máximo 10 por vez, limitado pelas moedas; mostra o total). Vários giros são tudo-ou-nada no servidor (`draw_cards`, `sql/06_cartas.sql`); 1 giro usa o `draw_card` de sempre. O resultado de vários giros lista todos os prêmios e destaca o melhor.
+- **Buffs de carta não acumulam:** para cada **carta + status + sinal (buff ou debuff)** só um valor conta. Raridade **maior** substitui o anterior (o antigo perde só aquele status); raridade **igual ou menor** não conta (o estado nem é adicionado se todos os status dele foram recusados). Status diferentes contam juntos, e **cartas diferentes** (1, 2, 3, 4…) contam separadas. Vale só para estados vindos de carta (`sql/06_cartas.sql`); estados criados à mão pelo mestre continuam acumulando.
+- **Habilidades não duplicam:** se a carta der uma habilidade com o mesmo nome de uma que o jogador já tem (ignora maiúsculas e espaços), ela **não** é adicionada de novo (`sql/06_cartas.sql`). Itens e evoluções continuam acumulando.

@@ -109,3 +109,32 @@ export const maxSpins = (coins, price) => {
 export const clampSpins = (n, max = MAX_SPINS) => Math.max(1, Math.min(Math.floor(Number(n)) || 1, Math.max(1, max)));
 /** Ordem de raridade (da mais rara para a mais comum), usada para destacar o melhor prêmio */
 export const rarityRank = (id) => RARITIES.findIndex((r) => r.id === id);
+
+/** "12,5%" / "0,1%" (até 2 casas, sem zeros sobrando) */
+export const fmtChance = (n) => `${String(Math.round((Number(n) || 0) * 100) / 100).replace('.', ',')}%`;
+
+/** Raridades cuja chance o jogador não vê (aparecem como "???") */
+export const HIDDEN_ODDS = ['secreto', 'divino'];
+/** Linhas da tabela de chances: as visíveis vindas do servidor + Secreto/Divino sempre como "???" (mesmo que a carta não tenha) */
+export function oddsRows(odds) {
+  const rows = (odds || []).filter((o) => !HIDDEN_ODDS.includes(o.rarity)).map((o) => ({ rarity: o.rarity, chance: o.chance }));
+  const hidden = HIDDEN_ODDS.map((rarity) => ({ rarity, chance: null }));
+  const nada = rows.filter((r) => r.rarity === 'nada');
+  return [...rows.filter((r) => r.rarity !== 'nada'), ...hidden, ...nada];
+}
+
+/** Texto de um aviso do servidor sobre o resultado do giro */
+export function noteText(n) {
+  const nm = n?.name ? `“${n.name}”` : '';
+  if (n?.type === 'skill_dup') return `Você já tinha a habilidade ${nm}: ela não foi adicionada de novo.`;
+  if (n?.type === 'buff_refused') return `O estado ${nm} não contou: você já tem um de raridade igual ou maior vindo desta carta.`;
+  if (n?.type === 'buff_replaced') return `O estado ${nm} substituiu um de raridade menor vindo desta carta.`;
+  return '';
+}
+export const guaranteedText = (g) => (g === 'lendario' ? 'Garantia de Lendário ativada!' : g === 'epico' ? 'Garantia do giro de 10: Épico ou melhor!' : '');
+/** Pontuação para ordenar a revelação (azar < comum < … < divino) */
+export const rewardScore = (r) => (r?.kind === 'nada' ? -1 : Math.max(0, rarityRank(r?.rarity)));
+/** Ordem de revelação: do menos raro para o mais raro (o melhor vem por último) */
+export const revealOrder = (list) => [...(list || [])].sort((a, b) => rewardScore(a) - rewardScore(b));
+/** Todos os avisos de uma lista de recompensas, sem repetir texto igual */
+export const allNotes = (list) => [...new Set((list || []).flatMap((r) => (r.notes || []).map(noteText)).filter(Boolean))];

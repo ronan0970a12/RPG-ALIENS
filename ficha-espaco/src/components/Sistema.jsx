@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
-import { buyItem, drawCard, drawCards, listCards, listDraws, shopOverview, subscribe, useEvolution } from '../lib/api.js';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { buyItem, cardOdds, cardGrimoire, drawCard, drawCards, listCards, listDraws, shopOverview, subscribe, useEvolution } from '../lib/api.js';
 import { EFFECT_CATALOG, fxPath } from '../lib/effects.js';
 import ModsEditor from './ModsEditor.jsx';
 import { ATTRS, BARS, EFFECT_PRESETS, RANKS, effectiveAttrs, effectiveBars, modLabel, newEffect, pct } from '../lib/sheet.js';
 import { attrExpr } from '../lib/dice.js';
-import { MAX_SPINS, cardArt, clampSpins, maxSpins, rarityRank, HIGH_RARITIES, PART_KINDS, isEvolutionCard, rarityInfo, roman } from '../lib/tarot.js';
+import { MAX_SPINS, HIDDEN_ODDS, RARITIES, allNotes, guaranteedText, revealOrder, rewardScore, fmtChance, oddsRows, cardArt, clampSpins, maxSpins, rarityRank, HIGH_RARITIES, PART_KINDS, isEvolutionCard, rarityInfo, roman } from '../lib/tarot.js';
 import { Btn, Empty, Field, Modal, fmtDate } from './ui.jsx';
 import { useToast } from './Toast.jsx';
 import { AttrIcon, BarControl, BarMeter, CardBadge, EffectChips, FxIcon, attrPct } from './sections.jsx';
@@ -261,11 +261,32 @@ export function TarotFace({ card, onClick, disabled, label }) {
   );
 }
 
+function Notices({ notes, guaranteed }) {
+  const g = (Array.isArray(guaranteed) ? guaranteed : [guaranteed]).filter(Boolean).map(guaranteedText);
+  if (!notes.length && !g.length) return null;
+  return (
+    <ul className="notices">
+      {g.map((t) => <li key={t} className="good">✨ {t}</li>)}
+      {notes.map((t) => <li key={t}>ℹ️ {t}</li>)}
+    </ul>
+  );
+}
+
+function useReduced() {
+  return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 function DrawResult({ res, onClose }) {
   const rar = rarityInfo(res.reward.rarity);
+  const reduced = useReduced();
+  const [up, setUp] = useState(reduced);
+  useEffect(() => { if (up) return undefined; const t = setTimeout(() => setUp(true), 750); return () => clearTimeout(t); }, [up]);
   return (
     <Modal title={`${roman(res.card.number)} · ${res.card.name}`} onClose={onClose}>
-      <div className={`reveal rar-${rar.id}`}>
+      {!up ? (
+        <div className="reveal-back" role="status" aria-label="Revelando…"><span>🎴</span><small>Revelando…</small></div>
+      ) : (
+      <div className={`reveal rar-${rar.id} pop`}>
         {cardArt(res.card.number) ? <img className="reveal-art" src={`${import.meta.env.BASE_URL || '/'}${cardArt(res.card.number)}`} alt="" /> : null}
         <small className="rar-label">{res.reward.kind === 'nada' ? 'Azar' : rar.label}</small>
         <h2>{res.reward.name}</h2>
@@ -279,26 +300,56 @@ function DrawResult({ res, onClose }) {
           </ul>
         ) : null}
         {res.reward.kind === 'evolucao' ? <p className="chip fx fx-buff big">Rank {res.reward.payload?.from || 'F'} → {res.reward.payload?.to || 'E'}</p> : null}
+        <Notices notes={allNotes([res.reward])} guaranteed={res.reward.guaranteed} />
       </div>
-      <div className="row end"><Btn variant="primary" onClick={onClose}>Ok</Btn></div>
+      )}
+      <div className="row end">{!up ? <Btn onClick={() => setUp(true)}>Pular</Btn> : <Btn variant="primary" onClick={onClose}>Ok</Btn>}</div>
     </Modal>
   );
 }
 
-function SpinModal({ card, coins, onClose, onPlay }) {
+function PityLine({ pity }) {
+  if (!pity || !pity.limit) return null;
+  const left = Math.max(0, pity.limit - pity.pulls);
+  return <p className="hint pity-line">🎯 Garantia de Lendário: <strong>{pity.pulls}/{pity.limit}</strong> giros sem Lendário{left <= 1 ? ' — o próximo giro é garantido!' : ` — faltam ${left}`}.</p>;
+}
+
+function SpinModal({ card, coins, charId, onClose, onPlay }) {
   const max = maxSpins(coins, card.price);
   const [n, setN] = useState(1);
+  const [info, setInfo] = useState(null);
+  useEffect(() => { let off = false; cardOdds(card.id, charId).then((o) => { if (!off) setInfo(o); }).catch(() => { if (!off) setInfo({ odds: [], pity: null }); }); return () => { off = true; }; }, [card.id, charId]);
+  const odds = info ? info.odds : null;
   const qty = clampSpins(n, max);
   const ten = max >= MAX_SPINS;
+  const hasEpic = (odds || []).some((o) => ['epico', 'lendario', 'mitico'].includes(o.rarity));
   return (
     <Modal title="Apostar nesta carta?" onClose={onClose}>
       <p><strong>{roman(card.number)} · {card.name}</strong> custa <strong>{card.price} 🪙</strong> por giro. O resultado é sorteado e não dá para devolver.</p>
       {card.description ? <p className="muted">{card.description}</p> : null}
+      <details className="odds-box">
+        <summary>Chances desta carta (por raridade)</summary>
+        {odds === null ? <p className="muted">Carregando…</p> : odds.length ? (
+          <>
+            <ul className="odds-list">
+              {oddsRows(odds).map((o) => (
+                <li key={o.rarity} className={`rar-${o.rarity}`}>
+                  <span className="odds-name">{o.rarity === 'nada' ? 'Azar (nada)' : rarityInfo(o.rarity).label}</span>
+                  <span className="odds-bar">{o.chance == null ? null : <i style={{ width: `${Math.min(100, o.chance)}%` }} />}</span>
+                  <b>{o.chance == null ? '???' : fmtChance(o.chance)}</b>
+                </li>
+              ))}
+            </ul>
+            <p className="hint">Cada giro é independente. Quais recompensas existem em cada raridade — e quantas — é segredo. A chance das raridades ??? é desconhecida.</p>
+          </>
+        ) : <p className="muted">Sem informação de chances.</p>}
+      </details>
+      <PityLine pity={info?.pity} />
       <div className="stack-s spin-box">
         <div className="row wrap"><label htmlFor="spin-range" className="grow"><strong>Quantas cartas puxar:</strong> <span className="chip big">{qty}x</span></label><span className="chip coin">Total: {qty * card.price} 🪙</span></div>
         <input id="spin-range" className="spin-range" type="range" min="1" max={MAX_SPINS} step="1" value={qty} onChange={(e) => setN(clampSpins(e.target.value, max))} aria-valuetext={`${qty} cartas`} />
         <div className="spin-scale" aria-hidden="true">{Array.from({ length: MAX_SPINS }, (_, i) => <span key={i} className={i + 1 > max ? 'off' : ''}>{i + 1}</span>)}</div>
-        <p className="hint">Máximo de {MAX_SPINS} por vez{max < MAX_SPINS ? ` — com suas moedas dá para ${max}` : ''}.</p>
+        <p className="hint">Máximo de {MAX_SPINS} por vez{max < MAX_SPINS ? ` — com suas moedas dá para ${max}` : ''}.{hasEpic ? ' Girar 10x garante pelo menos 1 Épico (ou melhor).' : ''}</p>
       </div>
       <div className="row end wrap">
         <Btn onClick={onClose}>Cancelar</Btn>
@@ -310,25 +361,71 @@ function SpinModal({ card, coins, onClose, onPlay }) {
   );
 }
 
+/** Vários giros: as cartas viram uma a uma, da menos rara para a mais rara (a melhor por último). */
 function MultiResult({ res, onClose }) {
-  const list = res.rewards || [];
-  const score = (r) => (r.kind === 'nada' ? -1 : rarityRank(r.rarity));
-  const best = list.reduce((a, r) => (a == null || score(r) > score(a) ? r : a), null);
-  const rar = rarityInfo(best?.rarity);
+  const sorted = useMemo(() => revealOrder(res.rewards || []), [res]);
+  const reduced = useReduced();
+  const [n, setN] = useState(reduced ? sorted.length : 0);
+  useEffect(() => {
+    if (n >= sorted.length) return undefined;
+    const nxt = sorted[n];
+    const big = rewardScore(nxt) >= rarityRank('epico');
+    const t = setTimeout(() => setN(n + 1), n === 0 ? 600 : big ? 1250 : 520);
+    return () => clearTimeout(t);
+  }, [n, sorted]);
+  const done = n >= sorted.length;
+  const best = sorted[sorted.length - 1];
+  const bestRar = rarityInfo(best?.rarity);
   return (
-    <Modal title={`${roman(res.card.number)} · ${res.card.name} — ${list.length} giros`} onClose={onClose} wide>
+    <Modal title={`${roman(res.card.number)} · ${res.card.name} — ${sorted.length} giros`} onClose={onClose} wide>
       {cardArt(res.card.number) ? <img className="reveal-art" src={`${import.meta.env.BASE_URL || '/'}${cardArt(res.card.number)}`} alt="" /> : null}
-      {best && best.kind !== 'nada' ? <p className={`reveal rar-${rar.id} best-prize`}><small className="rar-label">Melhor prêmio · {rar.label}</small><br /><strong>{best.name}</strong></p> : null}
-      <ul className="plain-list multi-list">
-        {list.map((r, i) => (
-          <li key={i} className={`row wrap rar-${r.rarity}`}>
-            <span className="chip rar-chip">{r.kind === 'nada' ? 'Azar' : rarityInfo(r.rarity).label}</span>
-            <span className="grow"><strong>{r.name}</strong>{r.kind === 'combo' ? <small className="muted"> · {(r.payload?.parts || []).length} recompensas juntas</small> : r.kind === 'moedas' ? <small className="muted"> · +{r.payload?.coins || 0} 🪙</small> : null}</span>
-          </li>
-        ))}
+      <ul className="tiles">
+        {sorted.map((r, i) => {
+          const up = i < n;
+          const big = up && rewardScore(r) >= rarityRank('epico');
+          return (
+            <li key={i} className={`tile ${up ? `up rar-${r.kind === 'nada' ? 'nada' : r.rarity}` : 'down'}${big ? ' big' : ''}`}>
+              {up ? <><small>{r.kind === 'nada' ? 'Azar' : rarityInfo(r.rarity).label}</small><strong>{r.name}</strong>{r.kind === 'combo' ? <em>{(r.payload?.parts || []).length} juntas</em> : r.kind === 'moedas' ? <em>+{r.payload?.coins || 0} 🪙</em> : null}</> : <span aria-hidden="true">🎴</span>}
+            </li>
+          );
+        })}
       </ul>
-      <div className="row end"><Btn variant="primary" onClick={onClose}>Ok</Btn></div>
+      {!done ? <div className="row end"><Btn onClick={() => setN(sorted.length)}>Pular</Btn></div> : (
+        <>
+          {best && best.kind !== 'nada' ? <p className={`reveal rar-${bestRar.id} best-prize pop`}><small className="rar-label">Melhor prêmio · {bestRar.label}</small><br /><strong>{best.name}</strong></p> : null}
+          <Notices notes={allNotes(sorted)} guaranteed={[...new Set(sorted.map((r) => r.guaranteed).filter(Boolean))]} />
+          <PityLine pity={res.pity} />
+          <div className="row end"><Btn variant="primary" onClick={onClose}>Ok</Btn></div>
+        </>
+      )}
     </Modal>
+  );
+}
+
+/** Grimório: cada carta com as raridades que o jogador já tirou nela */
+function Grimoire({ id, refreshKey }) {
+  const [rows, setRows] = useState(null);
+  useEffect(() => { cardGrimoire(id).then(setRows).catch(() => setRows([])); }, [id, refreshKey]);
+  if (rows === null) return <p className="muted pad">Carregando…</p>;
+  if (!rows.length) return <Empty>Nenhuma carta disponível ainda.</Empty>;
+  return (
+    <ul className="grimoire">
+      {rows.map((c) => (
+        <li key={c.card_id} className="card grim-card">
+          {cardArt(c.number) ? <img className="grim-art" src={`${import.meta.env.BASE_URL || '/'}${cardArt(c.number)}`} alt="" /> : <span className="grim-art ph">{roman(c.number)}</span>}
+          <div className="grim-body">
+            <strong>{roman(c.number)} · {c.name}</strong>
+            <small className="muted">{c.draws} giro{c.draws === 1 ? '' : 's'}</small>
+            <div className="grim-rar">
+              {RARITIES.map((r) => {
+                const n = c.rarities?.[r.id] || 0;
+                return <span key={r.id} className={`chip grim-chip ${n ? `rar-${r.id} got` : 'miss'}`} title={n ? `${r.label}: ${n}x` : `${r.label}: ainda não saiu`}>{n ? `${r.label} ×${n}` : (HIDDEN_ODDS.includes(r.id) ? '???' : r.label)}</span>;
+              })}
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -341,11 +438,13 @@ function CardsTab({ ctx }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [confirm, setConfirm] = useState(null);
+  const [view, setView] = useState('cartas');
+  const [spins, setSpins] = useState(0);
   const load = useCallback(() => {
     listCards().then((c) => setCards(c.filter((x) => x.active))).catch((e) => { toast(e.message, { tone: 'err' }); setCards([]); });
     listDraws({ characterId: id, limit: 20 }).then(setDraws).catch(() => {});
   }, [id, toast]);
-  useEffect(() => { load(); return subscribe(`cards-${id}`, [{ table: 'tarot_cards' }], () => load()); }, [load, id]);
+  useEffect(() => { load(); return subscribe(`cards-${id}`, [{ table: 'tarot_cards' }, { table: 'tarot_card_access' }], () => load()); }, [load, id]);
 
   async function play(card, count = 1) {
     setConfirm(null);
@@ -353,6 +452,7 @@ function CardsTab({ ctx }) {
     try {
       const out = await runSystemRpc(() => (count > 1 ? drawCards(id, card.id, count) : drawCard(id, card.id)));
       setResult(count > 1 ? { ...out, multi: true } : out);
+      setSpins((x) => x + 1);
       load();
     } catch (e) { toast(e.message, { tone: 'err' }); } finally { setBusy(false); }
   }
@@ -360,12 +460,16 @@ function CardsTab({ ctx }) {
   return (
     <div className="stack">
       <div className="card row wrap"><span className="chip coin big">🪙 {d.coins} moedas</span><span className="hint">Escolha uma carta: cada uma esconde recompensas de raridades diferentes — e pode vir nada.</span></div>
-      {cards === null ? <p className="muted pad">Carregando…</p> : cards.length ? (
+      <div className="row seg" role="tablist" aria-label="Cartas">
+        <Btn size="sm" variant={view === 'cartas' ? 'primary' : undefined} onClick={() => setView('cartas')}>Cartas</Btn>
+        <Btn size="sm" variant={view === 'grimorio' ? 'primary' : undefined} onClick={() => setView('grimorio')}>Grimório</Btn>
+      </div>
+      {view === 'grimorio' ? <Grimoire id={id} refreshKey={spins} /> : cards === null ? <p className="muted pad">Carregando…</p> : cards.length ? (
         <div className="tarot-grid">
           {cards.map((c) => <TarotFace key={c.id} card={c} disabled={!canEdit || busy || d.coins < c.price} onClick={() => setConfirm(c)} label={`Apostar na carta ${c.name}`} />)}
         </div>
       ) : <Empty>Nenhuma carta disponível ainda.</Empty>}
-      {draws.length ? (
+      {view === 'cartas' && draws.length ? (
         <div className="card stack-s">
           <h3>Suas últimas apostas</h3>
           <ul className="history">
@@ -377,7 +481,7 @@ function CardsTab({ ctx }) {
           </ul>
         </div>
       ) : null}
-      {confirm ? <SpinModal card={confirm} coins={d.coins} onClose={() => setConfirm(null)} onPlay={(n) => play(confirm, n)} /> : null}
+      {confirm ? <SpinModal card={confirm} coins={d.coins} charId={id} onClose={() => setConfirm(null)} onPlay={(n) => play(confirm, n)} /> : null}
       {result ? (result.multi ? <MultiResult res={result} onClose={() => setResult(null)} /> : <DrawResult res={result} onClose={() => setResult(null)} />) : null}
     </div>
   );

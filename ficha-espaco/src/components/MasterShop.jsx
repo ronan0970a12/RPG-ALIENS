@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { deleteCard, deleteReward, deleteShopItem, listCards, listDraws, listRewards, listShopItems, saveCard, saveReward, saveShopItem, setSystem, subscribe } from '../lib/api.js';
+import { copyRewards, deleteCard, deleteReward, listCardAccess, listPlayerSheets, setCardAccess,  deleteShopItem, listCards, listDraws, listRewards, listShopItems, saveCard, saveReward, saveShopItem, setSystem, subscribe } from '../lib/api.js';
 import { uploadPhoto } from '../lib/image.js';
 import { RANKS, catInfo, normalizeSheet } from '../lib/sheet.js';
 import { PartsEditor, PayloadFields } from './PayloadFields.jsx';
@@ -90,6 +90,9 @@ function ItemModal({ item, userId, onClose, onSaved }) {
           <Field label="Quantidade máxima no total" hint="Vazio = ilimitado"><input className="input" type="number" min="0" value={f.stock ?? ''} onChange={(e) => setF({ ...f, stock: e.target.value })} /></Field>
           <Field label="Máximo por personagem" hint="Vazio = ilimitado"><input className="input" type="number" min="1" value={f.max_per_player ?? ''} onChange={(e) => setF({ ...f, max_per_player: e.target.value })} /></Field>
         </div>
+        <Field label="Garantia de Lendário (giros seguidos sem Lendário)" hint="Ex.: 100 = no 100º giro sem Lendário (ou melhor) sai um Lendário garantido. 0 = sem garantia. Só vale se a carta tiver recompensa Lendária.">
+          <input className="input" type="number" min="0" value={f.pity_lendario} onChange={(e) => setF({ ...f, pity_lendario: e.target.value })} />
+        </Field>
         <label className="check"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /><span>Disponível na loja</span></label>
         <div className="row end"><Btn onClick={onClose}>Cancelar</Btn><Btn variant="primary" type="submit" disabled={busy}>Salvar</Btn></div>
       </form>
@@ -182,6 +185,7 @@ function RewardsModal({ card, onClose }) {
   const toast = useToast();
   const [rewards, setRewards] = useState(null);
   const [edit, setEdit] = useState(null);
+  const [copy, setCopy] = useState(undefined); // undefined = fechado; null = importar; objeto = copiar essa recompensa
   const load = useCallback(() => listRewards(card.id).then(setRewards).catch((e) => { toast(e.message, { tone: 'err' }); setRewards([]); }), [card.id, toast]);
   useEffect(() => { load(); }, [load]);
   const pcts = useMemo(() => new Map(chances(rewards || []).map((c) => [c.id, c.pct])), [rewards]);
@@ -192,6 +196,7 @@ function RewardsModal({ card, onClose }) {
     <Modal title={`Recompensas · ${roman(card.number)} ${card.name}`} onClose={onClose} wide>
       <div className="row wrap">
         <p className="hint grow">Cada aposta sorteia uma recompensa pelo peso. {isEvolutionCard(card.number) ? 'Esta carta (4ª em diante) é de evolução: cadastre “Evolução de habilidade” (ex.: F → E).' : ''}</p>
+        <Btn onClick={() => setCopy(null)}>Importar de outra carta</Btn>
         <Btn variant="primary" onClick={() => setEdit({})}>+ Recompensa</Btn>
       </div>
       {rewards === null ? <p className="muted">Carregando…</p> : rewards.length ? (
@@ -201,6 +206,7 @@ function RewardsModal({ card, onClose }) {
               <span className={`chip rar-chip rar-${r.rarity}`}>{r.kind === 'nada' ? 'Azar' : rarityInfo(r.rarity).label}</span>
               <span className="grow"><strong>{r.name}</strong> <small className="muted">{rewardSummary(r)}{r.kind === 'evolucao' ? ` · ${r.payload?.from || 'F'}→${r.payload?.to || 'E'}` : r.kind === 'moedas' ? ` · +${r.payload?.coins || 0}` : ''}</small></span>
               <span className="chip">{(pcts.get(r.id) || 0).toFixed(1)}%</span>
+              <Btn size="sm" onClick={() => setCopy(r)}>Copiar p/…</Btn>
               <Btn size="sm" onClick={() => setEdit(r)}>Editar</Btn>
               <Btn size="sm" variant="danger" onClick={() => remove(r)} aria-label="Apagar recompensa">✕</Btn>
             </li>
@@ -208,13 +214,71 @@ function RewardsModal({ card, onClose }) {
         </ul>
       ) : <Empty>Sem recompensas — a carta não pode ser apostada ainda.</Empty>}
       {edit ? <RewardForm card={card} reward={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} /> : null}
+      {copy !== undefined ? <CopyModal card={card} reward={copy} onClose={() => setCopy(undefined)} onDone={() => { setCopy(undefined); load(); }} /> : null}
+    </Modal>
+  );
+}
+
+/** Copiar recompensas entre cartas: de uma recompensa para outra carta, ou importar todas de outra carta */
+function CopyModal({ card, reward, onClose, onDone }) {
+  const toast = useToast();
+  const [cards, setCards] = useState(null);
+  const [sel, setSel] = useState('');
+  useEffect(() => { listCards().then((l) => { const o = l.filter((c) => c.id !== card.id); setCards(o); setSel(o[0]?.id || ''); }).catch(() => setCards([])); }, [card.id]);
+  async function go() {
+    try {
+      const n = reward ? await copyRewards(card.id, sel, [reward.id]) : await copyRewards(sel, card.id);
+      toast(`${n} recompensa(s) copiada(s).`); onDone();
+    } catch (e) { toast(e.message, { tone: 'err' }); }
+  }
+  return (
+    <Modal title={reward ? `Copiar “${reward.name}” para…` : 'Importar recompensas de…'} onClose={onClose}>
+      {cards === null ? <p className="muted">Carregando…</p> : cards.length ? (
+        <div className="stack">
+          <Field label={reward ? 'Carta de destino' : 'Carta de origem (copia TODAS as recompensas dela para esta)'}>
+            <select className="input" value={sel} onChange={(e) => setSel(e.target.value)}>{cards.map((c) => <option key={c.id} value={c.id}>{roman(c.number)} · {c.name}</option>)}</select>
+          </Field>
+          <p className="hint">A cópia é independente: mudar uma não muda a outra. Raridade, peso e conteúdo (buffs, habilidades…) vão juntos.</p>
+          <div className="row end"><Btn onClick={onClose}>Cancelar</Btn><Btn variant="primary" disabled={!sel} onClick={go}>{reward ? 'Copiar' : 'Importar tudo'}</Btn></div>
+        </div>
+      ) : <Empty>Crie outra carta primeiro.</Empty>}
+    </Modal>
+  );
+}
+
+/** Quem pode ver e girar a carta: todos ou só as fichas autorizadas pelo mestre */
+function AccessModal({ card, onClose, onSaved }) {
+  const toast = useToast();
+  const [mode, setMode] = useState(card.access === 'selecionados' ? 'selecionados' : 'todos');
+  const [sheets, setSheets] = useState(null);
+  const [ids, setIds] = useState([]);
+  useEffect(() => { Promise.all([listPlayerSheets(), listCardAccess(card.id)]).then(([sh, a]) => { setSheets(sh); setIds(a); }).catch((e) => { toast(e.message, { tone: 'err' }); setSheets([]); }); }, [card.id, toast]);
+  const toggle = (id) => setIds((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+  async function save() {
+    try { await setCardAccess(card.id, ids); await saveCard({ ...card, access: mode }); onSaved(); } catch (e) { toast(e.message, { tone: 'err' }); }
+  }
+  return (
+    <Modal title={`Quem pode girar · ${roman(card.number)} ${card.name}`} onClose={onClose}>
+      <div className="stack">
+        <label className="check"><input type="radio" name="acc" checked={mode === 'todos'} onChange={() => setMode('todos')} /><span>Todos os jogadores (quando a carta estiver liberada)</span></label>
+        <label className="check"><input type="radio" name="acc" checked={mode === 'selecionados'} onChange={() => setMode('selecionados')} /><span>Só as fichas que eu autorizar</span></label>
+        {mode === 'selecionados' ? (
+          sheets === null ? <p className="muted">Carregando…</p> : sheets.length ? (
+            <ul className="plain-list access-list">
+              {sheets.map((sh) => <li key={sh.id}><label className="check"><input type="checkbox" checked={ids.includes(sh.id)} onChange={() => toggle(sh.id)} /><span>{sh.name || 'Sem nome'}</span></label></li>)}
+            </ul>
+          ) : <Empty>Nenhuma ficha de jogador ainda.</Empty>
+        ) : null}
+        <p className="hint">Isso é separado de Liberar/Ocultar: a carta precisa estar <strong>liberada</strong> e o jogador precisa ter acesso.</p>
+        <div className="row end"><Btn onClick={onClose}>Cancelar</Btn><Btn variant="primary" onClick={save}>Salvar</Btn></div>
+      </div>
     </Modal>
   );
 }
 
 function CardModal({ card, userId, onClose, onSaved }) {
   const toast = useToast();
-  const [f, setF] = useState({ number: 1, name: '', description: '', image: '', price: 50, active: true, ...card });
+  const [f, setF] = useState({ number: 1, name: '', description: '', image: '', price: 50, active: true, pity_lendario: 100, access: 'todos', ...card });
   async function submit(e) {
     e.preventDefault();
     if (!f.name.trim()) { toast('Dê um nome à carta.', { tone: 'err' }); return; }
@@ -243,6 +307,7 @@ export function CartasTab({ user }) {
   const [draws, setDraws] = useState([]);
   const [edit, setEdit] = useState(null);
   const [rewards, setRewards] = useState(null);
+  const [access, setAccess] = useState(null);
   const load = useCallback(() => {
     listCards().then(setCards).catch((e) => { toast(e.message, { tone: 'err' }); setCards([]); });
     listDraws({ limit: 40 }).then(setDraws).catch(() => {});
@@ -264,10 +329,11 @@ export function CartasTab({ user }) {
             <li key={c.id} className="card row wrap">
               {c.image ? <img className="thumb tall" src={c.image} alt="" /> : <span className="thumb tall ph">{roman(c.number)}</span>}
               <div className="grow">
-                <strong>{roman(c.number)} · {c.name}</strong>{isEvolutionCard(c.number) ? <span className="chip fx fx-buff">Evolução</span> : null}<span className={`chip ${c.active ? 'fx fx-buff' : ''}`}>{c.active ? 'liberada' : 'oculta'}</span>
+                <strong>{roman(c.number)} · {c.name}</strong>{isEvolutionCard(c.number) ? <span className="chip fx fx-buff">Evolução</span> : null}<span className={`chip ${c.active ? 'fx fx-buff' : ''}`}>{c.active ? 'liberada' : 'oculta'}</span><span className="chip">{c.access === 'selecionados' ? 'só autorizados' : 'todos'}</span>
                 <p className="muted">🪙 {c.price}{c.description ? ` · ${c.description}` : ''}</p>
               </div>
               <Btn size="sm" variant="primary" onClick={() => setRewards(c)}>Recompensas</Btn>
+              <Btn size="sm" onClick={() => setAccess(c)} title="Escolher quais jogadores podem girar esta carta">Quem pode</Btn>
               <Btn size="sm" onClick={() => toggle(c)} title="Liberar ou ocultar esta carta para compra">{c.active ? 'Ocultar' : 'Liberar'}</Btn>
               <Btn size="sm" onClick={() => setEdit(c)}>Editar</Btn>
               <Btn size="sm" variant="danger" onClick={() => remove(c)}>Apagar</Btn>
@@ -289,6 +355,7 @@ export function CartasTab({ user }) {
       ) : null}
       {edit ? <CardModal card={edit} userId={user.id} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} /> : null}
       {rewards ? <RewardsModal card={rewards} onClose={() => setRewards(null)} /> : null}
+      {access ? <AccessModal card={access} onClose={() => setAccess(null)} onSaved={() => { setAccess(null); load(); }} /> : null}
     </div>
   );
 }

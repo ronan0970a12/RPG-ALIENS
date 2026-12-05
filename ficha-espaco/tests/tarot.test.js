@@ -74,3 +74,27 @@ test('giros: máximo 10, limitado pelas moedas', () => {
   assert.equal(maxSpins(1000, 50), 10); assert.equal(maxSpins(120, 50), 2); assert.equal(maxSpins(49, 50), 0); assert.equal(maxSpins(0, 0), 10);
   assert.equal(clampSpins(99), 10); assert.equal(clampSpins(0), 1); assert.equal(clampSpins('4', 3), 3); assert.equal(clampSpins(5, 0), 1);
 });
+
+import { fmtChance } from '../src/lib/tarot.js';
+test('formatação de chance', () => { assert.equal(fmtChance(12.5), '12,5%'); assert.equal(fmtChance(0.1), '0,1%'); assert.equal(fmtChance(100), '100%'); assert.equal(fmtChance(33.333), '33,33%'); });
+
+import { oddsRows } from '../src/lib/tarot.js';
+test('chances: secreto e divino sempre aparecem como ??? (null) e a chance real não vaza', () => {
+  const rows = oddsRows([{ rarity: 'comum', chance: 60 }, { rarity: 'divino', chance: 7 }, { rarity: 'nada', chance: 10 }]);
+  assert.deepEqual(rows.map((r) => r.rarity), ['comum', 'secreto', 'divino', 'nada']);
+  assert.equal(rows.find((r) => r.rarity === 'divino').chance, null);
+  assert.equal(rows.find((r) => r.rarity === 'secreto').chance, null);
+  assert.equal(oddsRows([]).length, 2);
+});
+
+import { noteText, guaranteedText, revealOrder, allNotes } from '../src/lib/tarot.js';
+test('avisos, garantias e ordem de revelação', () => {
+  assert.match(noteText({ type: 'skill_dup', name: 'Foco' }), /já tinha/);
+  assert.match(noteText({ type: 'buff_refused', name: 'X' }), /não contou/);
+  assert.match(noteText({ type: 'buff_replaced', name: 'X' }), /substituiu/);
+  assert.equal(noteText({ type: '??' }), '');
+  assert.match(guaranteedText('lendario'), /Lendário/); assert.match(guaranteedText('epico'), /Épico/); assert.equal(guaranteedText(null), '');
+  const o = revealOrder([{ rarity: 'lendario' }, { kind: 'nada', rarity: 'comum' }, { rarity: 'comum' }, { rarity: 'epico' }]);
+  assert.deepEqual(o.map((r) => r.kind === 'nada' ? 'nada' : r.rarity), ['nada', 'comum', 'epico', 'lendario']);
+  assert.equal(allNotes([{ notes: [{ type: 'skill_dup', name: 'A' }] }, { notes: [{ type: 'skill_dup', name: 'A' }] }]).length, 1);
+});

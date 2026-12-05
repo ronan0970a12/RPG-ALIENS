@@ -23,11 +23,7 @@ React 18 + Vite (JavaScript) · Supabase (login, Postgres, Storage, Realtime) ·
 1. Crie um projeto em supabase.com.
 2. No **SQL Editor**, rode **na ordem**: `sql/01_tabelas.sql`, `02_funcoes_e_rls.sql`, `03_storage.sql`, `04_rpcs_e_realtime.sql`, `05_sistema.sql` e **`06_cartas.sql`** (cartas atuais). Opcional: `07_opcional_exemplo_loja_cartas.sql`. Já instalou antes? Rode só o `06_cartas.sql` (seguro rodar de novo). Detalhes em `sql/LEIA-ME.md`.
 3. Em **Authentication → Providers**, deixe E-mail/senha ligado. Em **Authentication → URL Configuration**, coloque o endereço do seu site (Vercel) em *Site URL* e em *Redirect URLs* (necessário para “Esqueci minha senha”).
-4. Crie sua conta no app e depois torne-se mestre rodando no SQL Editor:
-   ```sql
-   insert into public.masters (user_id)
-   select id from auth.users where email = 'SEU-EMAIL@exemplo.com';
-   ```
+4. Crie sua conta no app e depois rode o bloco **3** do `sql/08_mestres.sql` (troque o e-mail) para virar mestre. O mesmo arquivo lista quem é mestre (bloco 1), mostra todas as contas (bloco 2) e remove mestre (bloco 4).
 
 ### 2) Rodar no seu computador
 ```bash
@@ -43,7 +39,7 @@ Suba a pasta para o GitHub, importe no Vercel (preset **Vite**) e cadastre em *S
 
 ## Estrutura
 ```
-sql/                  01–05 base e sistema · 06_cartas (cartas atuais) · 07 exemplo · LEIA-ME.md
+sql/                  01–05 base e sistema · 06_cartas (cartas atuais) · 07 exemplo · 08_mestres (admin de mestres) · LEIA-ME.md
 src/lib/              dice.js (dados) · translit.js · sheet.js (regras) · card.js · image.js · api.js · useCharacter.js
 src/components/       telas e seções (Sheet, Home, Master, Party, ReadView…)
 public/               banner.jpg, space.mp4, manifest e service worker
@@ -122,3 +118,15 @@ Físico, Foco e Mental têm ícone em `public/attrs/<fisico|foco|mental>.webp` (
 - **Giros:** ao tocar numa carta, o jogador escolhe **Girar 1x**, **Girar 10x** ou arrasta a barra de 1 a 10 e toca em **Apostar Nx** (máximo 10 por vez, limitado pelas moedas; mostra o total). Vários giros são tudo-ou-nada no servidor (`draw_cards`, `sql/06_cartas.sql`); 1 giro usa o `draw_card` de sempre. O resultado de vários giros lista todos os prêmios e destaca o melhor.
 - **Buffs de carta não acumulam:** para cada **carta + status + sinal (buff ou debuff)** só um valor conta. Raridade **maior** substitui o anterior (o antigo perde só aquele status); raridade **igual ou menor** não conta (o estado nem é adicionado se todos os status dele foram recusados). Status diferentes contam juntos, e **cartas diferentes** (1, 2, 3, 4…) contam separadas. Vale só para estados vindos de carta (`sql/06_cartas.sql`); estados criados à mão pelo mestre continuam acumulando.
 - **Habilidades não duplicam:** se a carta der uma habilidade com o mesmo nome de uma que o jogador já tem (ignora maiúsculas e espaços), ela **não** é adicionada de novo (`sql/06_cartas.sql`). Itens e evoluções continuam acumulando.
+- **Chances por raridade:** na janela de apostar há "Chances desta carta": cada raridade com a % de sair (e "Azar" se houver recompensa vazia), sem mostrar **quais** recompensas existem nem **quantas** por raridade (várias recompensas da mesma raridade somam numa linha só). Vem da função `card_odds` (`sql/06_cartas.sql`); carta oculta não revela chances.
+- **Secreto e Divino:** na tabela de chances aparecem sempre como **"???"** (em todas as cartas, tenham ou não essas raridades). O servidor nem envia a chance real, então o jogador não consegue descobrir.
+
+## Cartas — garantias, acesso e grimório (v10)
+- **Garantia de Lendário (pity):** por ficha e carta; ao chegar em `pity_lendario` giros (padrão 100) sem Lendário+, o próximo giro é Lendário. Zera ao sair Lendário ou melhor. Configurável por carta (0 desliga).
+- **Giro de 10x:** garante pelo menos 1 Épico (ou melhor).
+- **Revelação em etapas:** nos giros múltiplos as cartas viram da menos rara para a mais rara; há botão "Pular" (respeita "reduzir movimento").
+- **Avisos no resultado:** habilidade repetida, buff recusado/substituído e garantias ativadas.
+- **Acesso por carta:** "Quem pode" no painel do mestre (todos ou só autorizados); é independente de Liberar/Ocultar.
+- **Pacotes por carta:** copiar recompensas de outra carta (importar tudo ou copiar uma).
+- **Grimório:** aba do jogador com cada carta e as raridades já tiradas.
+- Rode `sql/06_cartas.sql` de novo no Supabase (idempotente).

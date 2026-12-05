@@ -144,10 +144,30 @@ export async function saveShopItem(item) {
 export const deleteShopItem = async (id) => ok(await supabase.from('shop_items').delete().eq('id', id));
 
 // ---------- cartas de aposta ----------
+export const cardOdds = async (cardId, charId) => ok(await supabase.rpc('card_odds', { p_card: cardId, p_char: charId }));
+export const cardGrimoire = async (charId) => ok(await supabase.rpc('card_grimoire', { p_char: charId }));
+export const listPlayerSheets = async () => ok(await supabase.from('characters').select('id,name,owner_id').eq('is_npc', false).order('name'));
+export async function listCardAccess(cardId) {
+  const rows = await ok(await supabase.from('tarot_card_access').select('character_id').eq('card_id', cardId));
+  return (rows || []).map((r) => r.character_id);
+}
+export async function setCardAccess(cardId, charIds) {
+  await ok(await supabase.from('tarot_card_access').delete().eq('card_id', cardId));
+  if (charIds.length) await ok(await supabase.from('tarot_card_access').insert(charIds.map((character_id) => ({ card_id: cardId, character_id }))));
+}
+/** Copia recompensas (todas ou só as indicadas) de uma carta para outra */
+export async function copyRewards(fromCardId, toCardId, onlyIds) {
+  let rows = await listRewards(fromCardId);
+  if (onlyIds) rows = rows.filter((r) => onlyIds.includes(r.id));
+  const copies = rows.map((r) => ({ card_id: toCardId, kind: r.kind, name: r.name, description: r.description, rarity: r.rarity, weight: r.weight, payload: r.payload }));
+  if (copies.length) await ok(await supabase.from('tarot_rewards').insert(copies));
+  return copies.length;
+}
 export const listCards = async () => ok(await supabase.from('tarot_cards').select('*').order('number').order('created_at'));
 export async function saveCard(c) {
   const row = { number: Math.max(0, Math.floor(+c.number) || 0), name: c.name, description: c.description || '', image: c.image || '',
-    price: Math.max(0, Math.floor(+c.price) || 0), active: c.active !== false };
+    price: Math.max(0, Math.floor(+c.price) || 0), active: c.active !== false,
+    pity_lendario: Math.max(0, Math.floor(+(c.pity_lendario ?? 100)) || 0), access: c.access === 'selecionados' ? 'selecionados' : 'todos' };
   if (c.id) return ok(await supabase.from('tarot_cards').update(row).eq('id', c.id).select().single());
   return ok(await supabase.from('tarot_cards').insert(row).select().single());
 }

@@ -24,3 +24,6 @@ Rode no **SQL Editor do Supabase**, na ordem:
 
 ## Atualização v10
 Re-execute `06_cartas.sql`: adiciona `pity_lendario`, `access`, `tarot_card_access`, `tarot_pity`, `card_grimoire` e troca `card_odds(uuid)` por `card_odds(carta, ficha)`.
+
+## Atualização v11
+Re-execute `05_sistema.sql` (tipo/categoria da loja; recria `shop_overview` e `buy_item`) e depois `06_cartas.sql` (garantia de Mítico).

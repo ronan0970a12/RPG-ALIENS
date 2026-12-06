@@ -53,6 +53,13 @@ create table if not exists public.shop_items (
   created_at     timestamptz not null default now()
 );
 
+-- tipo do item (Item, Equipamento ou Habilidade), categoria livre para agrupar e rank inicial da habilidade
+alter table public.shop_items add column if not exists kind text not null default 'item';
+alter table public.shop_items drop constraint if exists shop_items_kind_check;
+alter table public.shop_items add constraint shop_items_kind_check check (kind in ('item','equipamento','habilidade'));
+alter table public.shop_items add column if not exists category text not null default '';
+alter table public.shop_items add column if not exists skill_rank text not null default 'F';
+
 create table if not exists public.shop_purchases (
   id           uuid primary key default gen_random_uuid(),
   item_id      uuid not null references public.shop_items(id) on delete cascade,
@@ -171,13 +178,16 @@ begin
 end $$;
 
 -- Vitrine da loja: itens ativos + quanto já foi vendido + quanto este personagem já comprou
+drop function if exists public.shop_overview(uuid);
 create or replace function public.shop_overview(p_char uuid)
 returns table (id uuid, name text, description text, image text, price integer,
-               stock integer, max_per_player integer, sold bigint, mine bigint)
+               stock integer, max_per_player integer, sold bigint, mine bigint,
+               kind text, category text, skill_rank text)
 language sql stable security definer set search_path = public as $$
   select i.id, i.name, i.description, i.image, i.price, i.stock, i.max_per_player,
          coalesce((select sum(p.qty) from public.shop_purchases p where p.item_id = i.id), 0),
-         coalesce((select sum(p.qty) from public.shop_purchases p where p.item_id = i.id and p.character_id = p_char), 0)
+         coalesce((select sum(p.qty) from public.shop_purchases p where p.item_id = i.id and p.character_id = p_char), 0),
+         i.kind, i.category, i.skill_rank
     from public.shop_items i
    where i.active
    order by i.sort, i.created_at;
@@ -195,6 +205,13 @@ begin
   select * into it from public.shop_items where id = p_item and active for update;
   if not found then raise exception 'Item indisponível'; end if;
 
+  if it.kind = 'habilidade' then
+    if p_qty <> 1 then raise exception 'Habilidades são compradas uma de cada vez'; end if;
+    if exists (select 1 from jsonb_array_elements(coalesce(ch.data #> '{lists,skills}', '[]'::jsonb)) x
+                where lower(trim(x->>'name')) = lower(trim(it.name))) then
+      raise exception 'Você já tem esta habilidade';
+    end if;
+  end if;
   select coalesce(sum(qty), 0) into sold from public.shop_purchases where item_id = p_item;
   if it.stock is not null and sold + p_qty > it.stock then raise exception 'Estoque insuficiente'; end if;
   select coalesce(sum(qty), 0) into mine from public.shop_purchases where item_id = p_item and character_id = p_char;
@@ -204,13 +221,22 @@ begin
   coins := coalesce((ch.data->>'coins')::int, 0);
   if coins < cost then raise exception 'Moedas insuficientes'; end if;
 
-  entry := jsonb_build_object('id', gen_random_uuid()::text, 'item_id', it.id::text, 'kind', 'item',
-                              'name', it.name, 'desc', it.description, 'image', it.image, 'qty', p_qty);
   perform set_config('app.system_write', '1', true);
-  update public.characters
-     set data = jsonb_set(jsonb_set(data, '{coins}', to_jsonb(coins - cost), true),
-                          '{inventory}', public.sys_inv_add(data->'inventory', entry), true)
-   where id = p_char returning * into ch;
+  if it.kind = 'habilidade' then
+    update public.characters
+       set data = jsonb_set(jsonb_set(data, '{coins}', to_jsonb(coins - cost), true),
+                            '{lists,skills}', coalesce(data #> '{lists,skills}', '[]'::jsonb) || jsonb_build_array(jsonb_build_object(
+                              'id', gen_random_uuid()::text, 'name', it.name, 'extra', '', 'desc', it.description, 'photo', it.image,
+                              'rank', coalesce(nullif(it.skill_rank, ''), 'F'), 'origin', 'loja')), true)
+     where id = p_char returning * into ch;
+  else
+    entry := jsonb_build_object('id', gen_random_uuid()::text, 'item_id', it.id::text, 'kind', it.kind,
+                                'name', it.name, 'desc', it.description, 'image', it.image, 'qty', p_qty);
+    update public.characters
+       set data = jsonb_set(jsonb_set(data, '{coins}', to_jsonb(coins - cost), true),
+                            '{inventory}', public.sys_inv_add(data->'inventory', entry), true)
+     where id = p_char returning * into ch;
+  end if;
   insert into public.shop_purchases (item_id, character_id, qty, price) values (p_item, p_char, p_qty, it.price);
   return ch;
 end $$;

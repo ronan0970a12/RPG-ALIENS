@@ -123,6 +123,9 @@ export function oddsRows(odds) {
   return [...rows.filter((r) => r.rarity !== 'nada'), ...hidden, ...nada];
 }
 
+export const SHOP_KINDS = [{ id: 'item', label: 'Item', icon: '🎒' }, { id: 'equipamento', label: 'Equipamento', icon: '⚔️' }, { id: 'habilidade', label: 'Habilidade', icon: '✨' }];
+export const shopKind = (id) => SHOP_KINDS.find((k) => k.id === id) || SHOP_KINDS[0];
+
 /** Texto de um aviso do servidor sobre o resultado do giro */
 export function noteText(n) {
   const nm = n?.name ? `“${n.name}”` : '';
@@ -131,7 +134,7 @@ export function noteText(n) {
   if (n?.type === 'buff_replaced') return `O estado ${nm} substituiu um de raridade menor vindo desta carta.`;
   return '';
 }
-export const guaranteedText = (g) => (g === 'lendario' ? 'Garantia de Lendário ativada!' : g === 'epico' ? 'Garantia do giro de 10: Épico ou melhor!' : '');
+export const guaranteedText = (g) => (g === 'mitico' ? 'Garantia de Mítico ativada!' : g === 'lendario' ? 'Garantia de Lendário ativada!' : g === 'epico' ? 'Garantia do giro de 10: Épico ou melhor!' : '');
 /** Pontuação para ordenar a revelação (azar < comum < … < divino) */
 export const rewardScore = (r) => (r?.kind === 'nada' ? -1 : Math.max(0, rarityRank(r?.rarity)));
 /** Ordem de revelação: do menos raro para o mais raro (o melhor vem por último) */

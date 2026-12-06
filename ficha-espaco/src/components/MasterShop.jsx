@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { copyRewards, deleteCard, deleteReward, listCardAccess, listPlayerSheets, setCardAccess,  deleteShopItem, listCards, listDraws, listRewards, listShopItems, saveCard, saveReward, saveShopItem, setSystem, subscribe } from '../lib/api.js';
+import { copyRewards, deleteCard, deleteReward, listCardAccess, listPlayerSheets, setCardAccess, deleteShopItem, listCards, listDraws, listRewards, listShopItems, saveCard, saveReward, saveShopItem, setSystem, subscribe } from '../lib/api.js';
 import { uploadPhoto } from '../lib/image.js';
 import { RANKS, catInfo, normalizeSheet } from '../lib/sheet.js';
 import { PartsEditor, PayloadFields } from './PayloadFields.jsx';
-import { HIGH_RARITIES, cleanPayload, rewardSummary, REWARD_KINDS, RARITIES, chances, defaultWeight, isEvolutionCard, kindLabel, rarityInfo, roman } from '../lib/tarot.js';
+import { SHOP_KINDS, shopKind, HIGH_RARITIES, cleanPayload, rewardSummary, REWARD_KINDS, RARITIES, chances, defaultWeight, isEvolutionCard, kindLabel, rarityInfo, roman } from '../lib/tarot.js';
 import { Btn, Empty, Field, Modal, fmtDate } from './ui.jsx';
 import { useToast } from './Toast.jsx';
 
@@ -69,9 +69,9 @@ function CoinsAdmin({ data }) {
 }
 
 // ---------- itens da loja ----------
-function ItemModal({ item, userId, onClose, onSaved }) {
+function ItemModal({ item, userId, cats, onClose, onSaved }) {
   const toast = useToast();
-  const [f, setF] = useState({ name: '', description: '', image: '', price: 10, stock: '', max_per_player: '', active: true, ...item });
+  const [f, setF] = useState({ name: '', description: '', image: '', price: 10, stock: '', max_per_player: '', active: true, kind: 'item', category: '', skill_rank: 'F', ...item });
   const [busy, setBusy] = useState(false);
   async function submit(e) {
     e.preventDefault();
@@ -90,9 +90,19 @@ function ItemModal({ item, userId, onClose, onSaved }) {
           <Field label="Quantidade máxima no total" hint="Vazio = ilimitado"><input className="input" type="number" min="0" value={f.stock ?? ''} onChange={(e) => setF({ ...f, stock: e.target.value })} /></Field>
           <Field label="Máximo por personagem" hint="Vazio = ilimitado"><input className="input" type="number" min="1" value={f.max_per_player ?? ''} onChange={(e) => setF({ ...f, max_per_player: e.target.value })} /></Field>
         </div>
-        <Field label="Garantia de Lendário (giros seguidos sem Lendário)" hint="Ex.: 100 = no 100º giro sem Lendário (ou melhor) sai um Lendário garantido. 0 = sem garantia. Só vale se a carta tiver recompensa Lendária.">
-          <input className="input" type="number" min="0" value={f.pity_lendario} onChange={(e) => setF({ ...f, pity_lendario: e.target.value })} />
-        </Field>
+        <div className="grid-form">
+          <Field label="Tipo">
+            <select className="input" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
+              {SHOP_KINDS.map((k) => <option key={k.id} value={k.id}>{k.icon} {k.label}</option>)}
+            </select>
+          </Field>
+          <Field label="Categoria" hint="Opcional. Agrupa na loja (ex.: Armas, Poções)"><input className="input" list="shop-cats" value={f.category} maxLength={40} onChange={(e) => setF({ ...f, category: e.target.value })} /></Field>
+          {f.kind === 'habilidade' ? (
+            <Field label="Rank da habilidade"><select className="input" value={f.skill_rank} onChange={(e) => setF({ ...f, skill_rank: e.target.value })}>{RANKS.map((r) => <option key={r}>{r}</option>)}</select></Field>
+          ) : null}
+        </div>
+        <datalist id="shop-cats">{(cats || []).map((c) => <option key={c} value={c} />)}</datalist>
+        {f.kind === 'habilidade' ? <p className="hint">Habilidade vai direto para as skills da ficha, uma por jogador (quem já tem não pode comprar de novo).</p> : null}
         <label className="check"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /><span>Disponível na loja</span></label>
         <div className="row end"><Btn onClick={onClose}>Cancelar</Btn><Btn variant="primary" type="submit" disabled={busy}>Salvar</Btn></div>
       </form>
@@ -119,14 +129,14 @@ function ShopAdmin({ userId }) {
             <li key={it.id} className="row wrap">
               {it.image ? <img className="thumb" src={it.image} alt="" /> : <span className="thumb ph">🛒</span>}
               <span className="grow"><strong>{it.name}</strong>{!it.active ? <span className="chip"> oculto</span> : null}<br />
-                <small className="muted">🪙 {it.price} · total {it.stock ?? '∞'} · por personagem {it.max_per_player ?? '∞'}</small></span>
+                <small className="muted">{shopKind(it.kind).icon} {shopKind(it.kind).label}{it.category ? ` · ${it.category}` : ''} · 🪙 {it.price} · total {it.stock ?? '∞'} · por personagem {it.max_per_player ?? '∞'}</small></span>
               <Btn size="sm" onClick={() => setEdit(it)}>Editar</Btn>
               <Btn size="sm" variant="danger" onClick={() => remove(it)}>Apagar</Btn>
             </li>
           ))}
         </ul>
       ) : <Empty>Nenhum item ainda.</Empty>}
-      {edit ? <ItemModal item={edit} userId={userId} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} /> : null}
+      {edit ? <ItemModal item={edit} userId={userId} cats={[...new Set((items || []).map((x) => x.category).filter(Boolean))]} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} /> : null}
     </div>
   );
 }
@@ -278,7 +288,7 @@ function AccessModal({ card, onClose, onSaved }) {
 
 function CardModal({ card, userId, onClose, onSaved }) {
   const toast = useToast();
-  const [f, setF] = useState({ number: 1, name: '', description: '', image: '', price: 50, active: true, pity_lendario: 100, access: 'todos', ...card });
+  const [f, setF] = useState({ number: 1, name: '', description: '', image: '', price: 50, active: true, pity_lendario: 100, pity_mitico: 0, access: 'todos', ...card });
   async function submit(e) {
     e.preventDefault();
     if (!f.name.trim()) { toast('Dê um nome à carta.', { tone: 'err' }); return; }
@@ -294,6 +304,14 @@ function CardModal({ card, userId, onClose, onSaved }) {
         </div>
         <Field label="Descrição (o player vê)"><textarea className="input" rows={2} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         <ImagePick value={f.image} userId={userId} label="Arte da carta" onChange={(image) => setF({ ...f, image })} />
+        <div className="grid-form">
+          <Field label="Garantia de Lendário (giros)" hint="Ex.: 100 = o 100º giro sem Lendário (ou melhor) é um Lendário garantido. 0 = sem garantia. Só vale se a carta tiver recompensa Lendária.">
+            <input className="input" type="number" min="0" value={f.pity_lendario} onChange={(e) => setF({ ...f, pity_lendario: e.target.value })} />
+          </Field>
+          <Field label="Garantia de Mítico (giros)" hint="Igual, mas para Mítico. 0 = sem garantia. Se as duas coincidirem, o Mítico vem primeiro.">
+            <input className="input" type="number" min="0" value={f.pity_mitico} onChange={(e) => setF({ ...f, pity_mitico: e.target.value })} />
+          </Field>
+        </div>
         <label className="check"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /><span>Liberada para compra (jogadores veem e podem apostar)</span></label>
         <div className="row end"><Btn onClick={onClose}>Cancelar</Btn><Btn variant="primary" type="submit">Salvar</Btn></div>
       </form>

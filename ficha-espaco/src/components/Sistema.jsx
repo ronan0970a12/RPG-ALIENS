@@ -4,7 +4,7 @@ import { EFFECT_CATALOG, fxPath } from '../lib/effects.js';
 import ModsEditor from './ModsEditor.jsx';
 import { ATTRS, BARS, EFFECT_PRESETS, RANKS, effectiveAttrs, effectiveBars, modLabel, newEffect, pct } from '../lib/sheet.js';
 import { attrExpr } from '../lib/dice.js';
-import { MAX_SPINS, HIDDEN_ODDS, RARITIES, allNotes, guaranteedText, revealOrder, rewardScore, fmtChance, oddsRows, cardArt, clampSpins, maxSpins, rarityRank, HIGH_RARITIES, PART_KINDS, isEvolutionCard, rarityInfo, roman } from '../lib/tarot.js';
+import { SHOP_KINDS, shopKind, MAX_SPINS, HIDDEN_ODDS, RARITIES, allNotes, guaranteedText, revealOrder, rewardScore, fmtChance, oddsRows, cardArt, clampSpins, maxSpins, rarityRank, HIGH_RARITIES, PART_KINDS, isEvolutionCard, rarityInfo, roman } from '../lib/tarot.js';
 import { Btn, Empty, Field, Modal, fmtDate } from './ui.jsx';
 import { useToast } from './Toast.jsx';
 import { AttrIcon, BarControl, BarMeter, CardBadge, EffectChips, FxIcon, attrPct } from './sections.jsx';
@@ -171,10 +171,11 @@ function InventoryTab({ ctx }) {
         <ul className="list">
           {d.inventory.map((it) => (
             <li key={it.id} className="card inv">
-              {it.image ? <img className="inv-img" src={it.image} alt="" loading="lazy" /> : <span className="inv-ico">{it.kind === 'evolucao' ? '⬆️' : '🎒'}</span>}
+              {it.image ? <img className="inv-img" src={it.image} alt="" loading="lazy" /> : <span className="inv-ico">{it.kind === 'evolucao' ? '⬆️' : it.kind === 'equipamento' ? '⚔️' : '🎒'}</span>}
               <div className="grow">
                 <strong>{it.name}</strong>{' '}
                 <span className="chip">x{it.qty || 1}</span>
+                {it.kind === 'equipamento' ? <span className="chip">Equipamento</span> : null}
                 {it.kind === 'evolucao' ? <span className="chip fx fx-buff">Rank {it.from} → {it.to}</span> : null}
                 {it.desc ? <p className="muted">{it.desc}</p> : null}
                 {it.card ? <CardBadge n={it.card} /> : null}
@@ -198,11 +199,14 @@ function ShopTab({ ctx }) {
   const [items, setItems] = useState(null);
   const [qty, setQty] = useState({});
   const [busy, setBusy] = useState('');
-  const load = useCallback(() => shopOverview(id).then(setItems).catch((e) => { toast(e.message, { tone: 'err' }); setItems([]); }), [id, toast]);
+  const [cat, setCat] = useState('');
+  const load = useCallback(() => shopOverview(id).then((r) => setItems(r)).catch((e) => { toast(e.message, { tone: 'err' }); setItems([]); }), [id, toast]);
   useEffect(() => { load(); return subscribe(`shop-${id}`, [{ table: 'shop_items' }], () => load()); }, [load, id]);
 
+  const cats = useMemo(() => [...new Set((items || []).map((x) => x.category).filter(Boolean))], [items]);
+  const shown = (items || []).filter((x) => !cat || x.category === cat);
   async function buy(it) {
-    const n = Math.max(1, Math.floor(Number(qty[it.id])) || 1);
+    const n = it.kind === 'habilidade' ? 1 : Math.max(1, Math.floor(Number(qty[it.id])) || 1);
     setBusy(it.id);
     try {
       await runSystemRpc(() => buyItem(id, it.id, n));
@@ -214,26 +218,34 @@ function ShopTab({ ctx }) {
   return (
     <div className="stack">
       <div className="card row"><span className="chip coin big">🪙 {d.coins} moedas</span><span className="hint">Os preços e o estoque são definidos pelo mestre.</span></div>
-      {items === null ? <p className="muted pad">Carregando…</p> : items.length ? (
+      {cats.length ? (
+        <div className="row wrap seg" role="group" aria-label="Categorias da loja">
+          {['', ...cats].map((c) => <Btn key={c || 'todas'} size="sm" variant={cat === c ? 'primary' : undefined} onClick={() => setCat(c)}>{c || 'Todas'}</Btn>)}
+        </div>
+      ) : null}
+      {items === null ? <p className="muted pad">Carregando…</p> : shown.length ? (
         <div className="shop-grid">
-          {items.map((it) => {
-            const n = Math.max(1, Math.floor(Number(qty[it.id])) || 1);
+          {shown.map((it) => {
+            const skill = it.kind === 'habilidade';
+            const owned = skill && d.lists.skills.some((x) => String(x.name || '').trim().toLowerCase() === String(it.name).trim().toLowerCase());
+            const n = skill ? 1 : Math.max(1, Math.floor(Number(qty[it.id])) || 1);
             const left = it.stock == null ? null : Math.max(0, it.stock - Number(it.sold));
             const mineLeft = it.max_per_player == null ? null : Math.max(0, it.max_per_player - Number(it.mine));
             const cap = Math.min(left ?? Infinity, mineLeft ?? Infinity);
-            const why = !canEdit ? 'Somente leitura' : cap === 0 ? (left === 0 ? 'Esgotado' : 'Limite atingido') : d.coins < it.price * n ? 'Moedas insuficientes' : n > cap ? 'Acima do limite' : '';
+            const why = !canEdit ? 'Somente leitura' : owned ? 'Já adquirida' : cap === 0 ? (left === 0 ? 'Esgotado' : 'Limite atingido') : d.coins < it.price * n ? 'Moedas insuficientes' : n > cap ? 'Acima do limite' : '';
             return (
               <article key={it.id} className="card shop-item">
-                {it.image ? <img src={it.image} alt="" loading="lazy" /> : <div className="shop-ph">🛒</div>}
+                {it.image ? <img src={it.image} alt="" loading="lazy" /> : <div className="shop-ph">{shopKind(it.kind).icon}</div>}
                 <h3>{it.name}</h3>
                 {it.description ? <p className="muted">{it.description}</p> : null}
                 <div className="chips">
+                  <span className="chip">{shopKind(it.kind).icon} {shopKind(it.kind).label}{it.kind === 'habilidade' ? ` · Rank ${it.skill_rank || 'F'}` : ''}</span>
                   <span className="chip coin">🪙 {it.price}</span>
                   {left !== null ? <span className="chip">Restam {left}</span> : null}
                   {it.max_per_player != null ? <span className="chip">Você: {it.mine}/{it.max_per_player}</span> : null}
                 </div>
                 <div className="row">
-                  <input className="input num" type="number" min="1" value={qty[it.id] ?? 1} onChange={(e) => setQty({ ...qty, [it.id]: e.target.value })} aria-label={`Quantidade de ${it.name}`} />
+                  {skill ? null : <input className="input num" type="number" min="1" value={qty[it.id] ?? 1} onChange={(e) => setQty({ ...qty, [it.id]: e.target.value })} aria-label={`Quantidade de ${it.name}`} />}
                   <Btn variant="primary" className="grow" disabled={Boolean(why) || busy === it.id} onClick={() => buy(it)}>{why || `Comprar · ${it.price * n} 🪙`}</Btn>
                 </div>
               </article>
@@ -309,9 +321,13 @@ function DrawResult({ res, onClose }) {
 }
 
 function PityLine({ pity }) {
-  if (!pity || !pity.limit) return null;
-  const left = Math.max(0, pity.limit - pity.pulls);
-  return <p className="hint pity-line">🎯 Garantia de Lendário: <strong>{pity.pulls}/{pity.limit}</strong> giros sem Lendário{left <= 1 ? ' — o próximo giro é garantido!' : ` — faltam ${left}`}.</p>;
+  if (!pity || (!pity.limit && !pity.limit_mitico)) return null;
+  const line = (nome, pulls, limit) => {
+    if (!limit) return null;
+    const left = Math.max(0, limit - pulls);
+    return <p key={nome} className="hint pity-line">🎯 Garantia de {nome}: <strong>{pulls}/{limit}</strong> giros sem {nome}{left <= 1 ? ' — o próximo giro é garantido!' : ` — faltam ${left}`}.</p>;
+  };
+  return <>{line('Lendário', pity.pulls, pity.limit)}{line('Mítico', pity.pulls_mitico || 0, pity.limit_mitico)}</>;
 }
 
 function SpinModal({ card, coins, charId, onClose, onPlay }) {

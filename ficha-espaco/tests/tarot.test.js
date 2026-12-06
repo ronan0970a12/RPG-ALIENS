@@ -98,3 +98,10 @@ test('avisos, garantias e ordem de revelação', () => {
   assert.deepEqual(o.map((r) => r.kind === 'nada' ? 'nada' : r.rarity), ['nada', 'comum', 'epico', 'lendario']);
   assert.equal(allNotes([{ notes: [{ type: 'skill_dup', name: 'A' }] }, { notes: [{ type: 'skill_dup', name: 'A' }] }]).length, 1);
 });
+
+import { SHOP_KINDS, shopKind } from '../src/lib/tarot.js';
+test('tipos da loja e garantia de Mítico', () => {
+  assert.deepEqual(SHOP_KINDS.map((k) => k.id), ['item', 'equipamento', 'habilidade']);
+  assert.equal(shopKind('equipamento').label, 'Equipamento'); assert.equal(shopKind('x').id, 'item');
+  assert.match(guaranteedText('mitico'), /Mítico/);
+});

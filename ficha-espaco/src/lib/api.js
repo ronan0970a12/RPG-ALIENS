@@ -137,6 +137,8 @@ export async function saveShopItem(item) {
   const row = { name: item.name, description: item.description || '', image: item.image || '', price: Math.max(0, Math.floor(+item.price) || 0),
     stock: item.stock === '' || item.stock == null ? null : Math.max(0, Math.floor(+item.stock) || 0),
     max_per_player: item.max_per_player === '' || item.max_per_player == null ? null : Math.max(1, Math.floor(+item.max_per_player) || 1),
+    kind: ['item', 'equipamento', 'habilidade'].includes(item.kind) ? item.kind : 'item', category: String(item.category || '').trim().slice(0, 40),
+    skill_rank: item.skill_rank || 'F',
     active: item.active !== false, sort: Math.floor(+item.sort) || 0 };
   if (item.id) return ok(await supabase.from('shop_items').update(row).eq('id', item.id).select().single());
   return ok(await supabase.from('shop_items').insert(row).select().single());
@@ -167,7 +169,7 @@ export const listCards = async () => ok(await supabase.from('tarot_cards').selec
 export async function saveCard(c) {
   const row = { number: Math.max(0, Math.floor(+c.number) || 0), name: c.name, description: c.description || '', image: c.image || '',
     price: Math.max(0, Math.floor(+c.price) || 0), active: c.active !== false,
-    pity_lendario: Math.max(0, Math.floor(+(c.pity_lendario ?? 100)) || 0), access: c.access === 'selecionados' ? 'selecionados' : 'todos' };
+    pity_lendario: Math.max(0, Math.floor(+(c.pity_lendario ?? 100)) || 0), pity_mitico: Math.max(0, Math.floor(+(c.pity_mitico ?? 0)) || 0), access: c.access === 'selecionados' ? 'selecionados' : 'todos' };
   if (c.id) return ok(await supabase.from('tarot_cards').update(row).eq('id', c.id).select().single());
   return ok(await supabase.from('tarot_cards').insert(row).select().single());
 }

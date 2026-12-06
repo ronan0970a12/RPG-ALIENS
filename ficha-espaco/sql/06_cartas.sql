@@ -10,7 +10,7 @@
 --  • habilidades já adquiridas (mesmo nome) não duplicam;
 --  • giros de 1 a 10 cartas de uma vez (draw_cards, tudo ou nada);
 --  • tabela de chances por raridade para o jogador (card_odds), sem revelar quais são as recompensas;
---  • garantia (pity): 100 giros sem Lendário+ garantem um Lendário (configurável por carta); giro de 10 garante ao menos 1 Épico;
+--  • garantia (pity) por carta: giros sem Lendário+ garantem um Lendário (padrão 100) e giros sem Mítico+ garantem um Mítico (padrão 0 = desligado); giro de 10 garante ao menos 1 Épico;
 --  • avisos no resultado (habilidade repetida, buff recusado/substituído, garantia ativada);
 --  • acesso por carta: todos ou só jogadores autorizados pelo mestre (tarot_card_access);
 --  • grimório (card_grimoire): raridades já tiradas por carta.
@@ -26,6 +26,7 @@ alter table public.tarot_rewards add constraint tarot_rewards_rarity_check
 
 -- ---------- colunas e tabelas novas ----------
 alter table public.tarot_cards add column if not exists pity_lendario integer not null default 100 check (pity_lendario >= 0); -- 0 = sem garantia
+alter table public.tarot_cards add column if not exists pity_mitico   integer not null default 0   check (pity_mitico >= 0);   -- 0 = sem garantia
 alter table public.tarot_cards add column if not exists access text not null default 'todos';
 alter table public.tarot_cards drop constraint if exists tarot_cards_access_check;
 alter table public.tarot_cards add constraint tarot_cards_access_check check (access in ('todos','selecionados'));
@@ -43,6 +44,7 @@ create table if not exists public.tarot_pity (
   pulls        integer not null default 0,
   primary key (character_id, card_id)
 );
+alter table public.tarot_pity add column if not exists pulls_mitico integer not null default 0; -- giros seguidos sem Mítico (ou melhor)
 alter table public.tarot_card_access enable row level security;
 alter table public.tarot_pity        enable row level security;
 drop policy if exists tarot_card_access_master on public.tarot_card_access;
@@ -175,7 +177,7 @@ declare
   part jsonb;
   ch public.characters; cd public.tarot_cards; rw public.tarot_rewards;
   total numeric; r numeric; acc numeric := 0; coins integer; d jsonb; pl jsonb;
-  v_pulls integer; mode text; modes text[]; m text; guaranteed text := null; notes jsonb;
+  v_pulls integer; v_pm integer; mode text; modes text[]; m text; guaranteed text := null; notes jsonb;
   epic text[] := array['epico','lendario','mitico','secreto','divino'];
 begin
   select * into ch from public.characters where id = p_char for update;
@@ -188,25 +190,26 @@ begin
   perform set_config('app.draw_notes', '[]', true);
 
   insert into public.tarot_pity (character_id, card_id, pulls) values (p_char, p_card, 0) on conflict do nothing;
-  select t.pulls into v_pulls from public.tarot_pity t where t.character_id = p_char and t.card_id = p_card for update;
+  select t.pulls, t.pulls_mitico into v_pulls, v_pm from public.tarot_pity t where t.character_id = p_char and t.card_id = p_card for update;
 
   -- ordem de tentativa: garantia de Lendário, depois a garantia pedida (Épico), depois normal
   modes := array[]::text[];
+  if cd.pity_mitico > 0 and v_pm + 1 >= cd.pity_mitico then modes := array_append(modes, 'pity_m'); end if;
   if cd.pity_lendario > 0 and v_pulls + 1 >= cd.pity_lendario then modes := array_append(modes, 'pity'); end if;
   if p_force is not null then modes := array_append(modes, p_force); end if;
   modes := array_append(modes, 'normal');
   foreach m in array modes loop
     select coalesce(sum(weight), 0) into total from public.tarot_rewards
-      where card_id = p_card and weight > 0 and case m when 'pity' then rarity = 'lendario' when 'lendario' then rarity = 'lendario'
+      where card_id = p_card and weight > 0 and case m when 'pity_m' then rarity = 'mitico' when 'pity' then rarity = 'lendario' when 'lendario' then rarity = 'lendario'
                                                   when 'epico' then rarity = any(epic) else true end;
     if total > 0 then mode := m; exit; end if;
   end loop;
   if mode is null then raise exception 'Esta carta ainda não tem recompensas'; end if;
-  if mode = 'pity' then guaranteed := 'lendario'; elsif mode in ('epico','lendario') then guaranteed := mode; end if;
+  if mode = 'pity_m' then guaranteed := 'mitico'; elsif mode = 'pity' then guaranteed := 'lendario'; elsif mode in ('epico','lendario') then guaranteed := mode; end if;
 
   r := random() * total;
   for rw in select * from public.tarot_rewards
-            where card_id = p_card and weight > 0 and case mode when 'pity' then rarity = 'lendario' when 'lendario' then rarity = 'lendario'
+            where card_id = p_card and weight > 0 and case mode when 'pity_m' then rarity = 'mitico' when 'pity' then rarity = 'lendario' when 'lendario' then rarity = 'lendario'
                                                          when 'epico' then rarity = any(epic) else true end
             order by id loop
     acc := acc + rw.weight;
@@ -236,13 +239,14 @@ begin
 
   -- Lendário (ou melhor) zera a contagem; senão soma 1
   v_pulls := case when rw.rarity = any(array['lendario','mitico','secreto','divino']) and rw.kind <> 'nada' then 0 else v_pulls + 1 end;
-  update public.tarot_pity t set pulls = v_pulls where t.character_id = p_char and t.card_id = p_card;
+  v_pm := case when rw.rarity = any(array['mitico','secreto','divino']) and rw.kind <> 'nada' then 0 else v_pm + 1 end;
+  update public.tarot_pity t set pulls = v_pulls, pulls_mitico = v_pm where t.character_id = p_char and t.card_id = p_card;
   notes := coalesce(nullif(current_setting('app.draw_notes', true), ''), '[]')::jsonb;
 
   return jsonb_build_object(
     'character', to_jsonb(ch),
     'card',   jsonb_build_object('name', cd.name, 'number', cd.number),
-    'pity',   jsonb_build_object('pulls', v_pulls, 'limit', cd.pity_lendario),
+    'pity',   jsonb_build_object('pulls', v_pulls, 'limit', cd.pity_lendario, 'pulls_mitico', v_pm, 'limit_mitico', cd.pity_mitico),
     'reward', jsonb_build_object('name', rw.name, 'description', rw.description, 'rarity', rw.rarity, 'kind', rw.kind,
                                  'payload', pl, 'notes', notes, 'guaranteed', guaranteed));
 end $$;
@@ -283,20 +287,20 @@ grant execute on function public.draw_cards(uuid, uuid, integer) to authenticate
 drop function if exists public.card_odds(uuid);
 create or replace function public.card_odds(p_card uuid, p_char uuid default null)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare total numeric; res jsonb; ch public.characters; cd public.tarot_cards; v_pulls integer := 0;
+declare total numeric; res jsonb; ch public.characters; cd public.tarot_cards; v_pulls integer := 0; v_pm integer := 0;
 begin
   if p_char is not null then
     select * into ch from public.characters where id = p_char;
     if not found or not (public.is_master() or ch.owner_id = auth.uid()) then raise exception 'Sem permissão'; end if;
     if not public.card_allowed(p_card, p_char) and not public.is_master() then raise exception 'Carta indisponível'; end if;
-    select coalesce((select t.pulls from public.tarot_pity t where t.character_id = p_char and t.card_id = p_card), 0) into v_pulls;
+    select coalesce(max(t.pulls), 0), coalesce(max(t.pulls_mitico), 0) into v_pulls, v_pm from public.tarot_pity t where t.character_id = p_char and t.card_id = p_card;
   elsif not public.is_master() then
     raise exception 'Informe a ficha';
   end if;
   select * into cd from public.tarot_cards where id = p_card;
   if not found then raise exception 'Carta indisponível'; end if;
   select coalesce(sum(weight), 0) into total from public.tarot_rewards where card_id = p_card and weight > 0;
-  if total <= 0 then return jsonb_build_object('odds', '[]'::jsonb, 'pity', jsonb_build_object('pulls', v_pulls, 'limit', cd.pity_lendario)); end if;
+  if total <= 0 then return jsonb_build_object('odds', '[]'::jsonb, 'pity', jsonb_build_object('pulls', v_pulls, 'limit', 0, 'pulls_mitico', v_pm, 'limit_mitico', 0)); end if;
   select coalesce(jsonb_agg(jsonb_build_object('rarity', g.grp, 'chance', case when g.grp in ('secreto','divino') then null else round(g.w / total * 100, 2) end) order by g.ord), '[]'::jsonb) into res
   from (
     select case when kind = 'nada' then 'nada' else rarity end as grp,
@@ -307,7 +311,9 @@ begin
     group by 1, 2
   ) g;
   return jsonb_build_object('odds', res, 'pity', jsonb_build_object('pulls', v_pulls,
-    'limit', case when exists (select 1 from public.tarot_rewards where card_id = p_card and rarity = 'lendario' and weight > 0) then cd.pity_lendario else 0 end));
+    'limit', case when exists (select 1 from public.tarot_rewards where card_id = p_card and rarity = 'lendario' and weight > 0) then cd.pity_lendario else 0 end,
+    'pulls_mitico', v_pm,
+    'limit_mitico', case when exists (select 1 from public.tarot_rewards where card_id = p_card and rarity = 'mitico' and weight > 0) then cd.pity_mitico else 0 end));
 end $$;
 grant execute on function public.card_odds(uuid, uuid) to authenticated;
 

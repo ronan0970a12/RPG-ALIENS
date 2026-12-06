@@ -122,7 +122,7 @@ Físico, Foco e Mental têm ícone em `public/attrs/<fisico|foco|mental>.webp` (
 - **Secreto e Divino:** na tabela de chances aparecem sempre como **"???"** (em todas as cartas, tenham ou não essas raridades). O servidor nem envia a chance real, então o jogador não consegue descobrir.
 
 ## Cartas — garantias, acesso e grimório (v10)
-- **Garantia de Lendário (pity):** por ficha e carta; ao chegar em `pity_lendario` giros (padrão 100) sem Lendário+, o próximo giro é Lendário. Zera ao sair Lendário ou melhor. Configurável por carta (0 desliga).
+- **Garantias (pity) — configuradas na criação/edição da carta:** Lendário (padrão 100 giros) e Mítico (padrão 0 = desligado). Contam por ficha e carta; cada contador zera ao sair a raridade (ou melhor). Se as duas coincidirem, vem o Mítico.
 - **Giro de 10x:** garante pelo menos 1 Épico (ou melhor).
 - **Revelação em etapas:** nos giros múltiplos as cartas viram da menos rara para a mais rara; há botão "Pular" (respeita "reduzir movimento").
 - **Avisos no resultado:** habilidade repetida, buff recusado/substituído e garantias ativadas.
@@ -130,3 +130,6 @@ Físico, Foco e Mental têm ícone em `public/attrs/<fisico|foco|mental>.webp` (
 - **Pacotes por carta:** copiar recompensas de outra carta (importar tudo ou copiar uma).
 - **Grimório:** aba do jogador com cada carta e as raridades já tiradas.
 - Rode `sql/06_cartas.sql` de novo no Supabase (idempotente).
+
+## Loja — tipos e categorias
+Cada item da loja tem **Tipo** (Item, Equipamento ou Habilidade) e **Categoria** opcional (filtro para o jogador). Habilidade vai direto para as skills (rank configurável) e só pode ser comprada uma vez. Rode `sql/05_sistema.sql` e depois `sql/06_cartas.sql` de novo.

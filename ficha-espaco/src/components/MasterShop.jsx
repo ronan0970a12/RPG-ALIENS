@@ -288,7 +288,7 @@ function AccessModal({ card, onClose, onSaved }) {
 
 function CardModal({ card, userId, onClose, onSaved }) {
   const toast = useToast();
-  const [f, setF] = useState({ number: 1, name: '', description: '', image: '', price: 50, active: true, pity_lendario: 100, pity_mitico: 0, access: 'todos', ...card });
+  const [f, setF] = useState({ number: 1, name: '', description: '', image: '', price: 50, active: true, pity_lendario: 100, pity_mitico: 0, pity_visivel: true, access: 'todos', ...card });
   async function submit(e) {
     e.preventDefault();
     if (!f.name.trim()) { toast('Dê um nome à carta.', { tone: 'err' }); return; }
@@ -312,6 +312,7 @@ function CardModal({ card, userId, onClose, onSaved }) {
             <input className="input" type="number" min="0" value={f.pity_mitico} onChange={(e) => setF({ ...f, pity_mitico: e.target.value })} />
           </Field>
         </div>
+        <label className="check"><input type="checkbox" checked={f.pity_visivel !== false} onChange={(e) => setF({ ...f, pity_visivel: e.target.checked })} /><span>Jogadores veem o contador da garantia (desmarque para manter secreto; 0 giros = garantia desligada)</span></label>
         <label className="check"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /><span>Liberada para compra (jogadores veem e podem apostar)</span></label>
         <div className="row end"><Btn onClick={onClose}>Cancelar</Btn><Btn variant="primary" type="submit">Salvar</Btn></div>
       </form>

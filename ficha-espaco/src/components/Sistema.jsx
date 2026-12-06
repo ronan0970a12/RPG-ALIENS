@@ -476,7 +476,7 @@ function CardsTab({ ctx }) {
   return (
     <div className="stack">
       <div className="card row wrap"><span className="chip coin big">🪙 {d.coins} moedas</span><span className="hint">Escolha uma carta: cada uma esconde recompensas de raridades diferentes — e pode vir nada.</span></div>
-      <div className="row seg" role="tablist" aria-label="Cartas">
+      <div className="row seg" role="group" aria-label="Cartas">
         <Btn size="sm" variant={view === 'cartas' ? 'primary' : undefined} onClick={() => setView('cartas')}>Cartas</Btn>
         <Btn size="sm" variant={view === 'grimorio' ? 'primary' : undefined} onClick={() => setView('grimorio')}>Grimório</Btn>
       </div>

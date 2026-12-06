@@ -169,7 +169,7 @@ export const listCards = async () => ok(await supabase.from('tarot_cards').selec
 export async function saveCard(c) {
   const row = { number: Math.max(0, Math.floor(+c.number) || 0), name: c.name, description: c.description || '', image: c.image || '',
     price: Math.max(0, Math.floor(+c.price) || 0), active: c.active !== false,
-    pity_lendario: Math.max(0, Math.floor(+(c.pity_lendario ?? 100)) || 0), pity_mitico: Math.max(0, Math.floor(+(c.pity_mitico ?? 0)) || 0), access: c.access === 'selecionados' ? 'selecionados' : 'todos' };
+    pity_lendario: Math.max(0, Math.floor(+(c.pity_lendario ?? 100)) || 0), pity_mitico: Math.max(0, Math.floor(+(c.pity_mitico ?? 0)) || 0), pity_visivel: c.pity_visivel !== false, access: c.access === 'selecionados' ? 'selecionados' : 'todos' };
   if (c.id) return ok(await supabase.from('tarot_cards').update(row).eq('id', c.id).select().single());
   return ok(await supabase.from('tarot_cards').insert(row).select().single());
 }

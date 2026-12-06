@@ -27,3 +27,4 @@ Re-execute `06_cartas.sql`: adiciona `pity_lendario`, `access`, `tarot_card_acce
 
 ## Atualização v11
 Re-execute `05_sistema.sql` (tipo/categoria da loja; recria `shop_overview` e `buy_item`) e depois `06_cartas.sql` (garantia de Mítico).
+Garantia visível/secreta por carta (`pity_visivel`): basta re-executar `06_cartas.sql`.

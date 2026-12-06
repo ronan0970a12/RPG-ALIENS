@@ -26,6 +26,7 @@ alter table public.tarot_rewards add constraint tarot_rewards_rarity_check
 
 -- ---------- colunas e tabelas novas ----------
 alter table public.tarot_cards add column if not exists pity_lendario integer not null default 100 check (pity_lendario >= 0); -- 0 = sem garantia
+alter table public.tarot_cards add column if not exists pity_visivel boolean not null default true; -- false = o jogador não vê contador nem aviso da garantia
 alter table public.tarot_cards add column if not exists pity_mitico   integer not null default 0   check (pity_mitico >= 0);   -- 0 = sem garantia
 alter table public.tarot_cards add column if not exists access text not null default 'todos';
 alter table public.tarot_cards drop constraint if exists tarot_cards_access_check;
@@ -53,8 +54,7 @@ drop policy if exists tarot_card_access_own on public.tarot_card_access;
 create policy tarot_card_access_own on public.tarot_card_access for select to authenticated using (
   exists (select 1 from public.characters c where c.id = character_id and c.owner_id = auth.uid()));
 drop policy if exists tarot_pity_read on public.tarot_pity;
-create policy tarot_pity_read on public.tarot_pity for select to authenticated using (
-  public.is_master() or exists (select 1 from public.characters c where c.id = character_id and c.owner_id = auth.uid()));
+create policy tarot_pity_read on public.tarot_pity for select to authenticated using (public.is_master()); -- jogador só vê via card_odds/draw (respeitam pity_visivel)
 
 -- Carta liberada (ativa) para esta ficha? (todos, ou autorizada pelo mestre)
 create or replace function public.card_allowed(p_card uuid, p_char uuid)
@@ -246,9 +246,11 @@ begin
   return jsonb_build_object(
     'character', to_jsonb(ch),
     'card',   jsonb_build_object('name', cd.name, 'number', cd.number),
-    'pity',   jsonb_build_object('pulls', v_pulls, 'limit', cd.pity_lendario, 'pulls_mitico', v_pm, 'limit_mitico', cd.pity_mitico),
+    'pity',   case when cd.pity_visivel or public.is_master() then jsonb_build_object('pulls', v_pulls, 'limit', cd.pity_lendario, 'pulls_mitico', v_pm, 'limit_mitico', cd.pity_mitico)
+                   else jsonb_build_object('pulls', 0, 'limit', 0, 'pulls_mitico', 0, 'limit_mitico', 0) end,
     'reward', jsonb_build_object('name', rw.name, 'description', rw.description, 'rarity', rw.rarity, 'kind', rw.kind,
-                                 'payload', pl, 'notes', notes, 'guaranteed', guaranteed));
+                                 'payload', pl, 'notes', notes,
+                                 'guaranteed', case when cd.pity_visivel or public.is_master() then guaranteed else null end));
 end $$;
 revoke all on function public.sys_draw_one(uuid, uuid, text) from public;
 
@@ -310,6 +312,9 @@ begin
     from public.tarot_rewards where card_id = p_card and weight > 0
     group by 1, 2
   ) g;
+  if not cd.pity_visivel and not public.is_master() then
+    return jsonb_build_object('odds', res, 'pity', jsonb_build_object('pulls', 0, 'limit', 0, 'pulls_mitico', 0, 'limit_mitico', 0));
+  end if;
   return jsonb_build_object('odds', res, 'pity', jsonb_build_object('pulls', v_pulls,
     'limit', case when exists (select 1 from public.tarot_rewards where card_id = p_card and rarity = 'lendario' and weight > 0) then cd.pity_lendario else 0 end,
     'pulls_mitico', v_pm,

@@ -50,7 +50,7 @@ export default function ReadView({ token, onTheme }) {
       {LISTS.filter((l) => d.lists[l.key].length).map((l) => (
         <div key={l.key} className="card stack-s">
           <h3>{l.label}</h3>
-          <ul className="plain-list">{d.lists[l.key].map((it) => <li key={it.id}><strong>{it.name || '—'}</strong>{it.extra ? <small className="muted"> · {it.extra}</small> : null}{it.desc ? <p>{it.desc}</p> : null}</li>)}</ul>
+          <ul className="plain-list">{d.lists[l.key].map((it) => <li key={it.id}>{it.photo ? <img className="item-thumb inline" src={it.photo} alt="" loading="lazy" /> : null}<strong>{it.name || '—'}</strong>{it.extra ? <small className="muted"> · {it.extra}</small> : null}{it.desc ? <p>{it.desc}</p> : null}</li>)}</ul>
         </div>
       ))}
       {!LISTS.some((l) => d.lists[l.key].length) ? <Empty>Sem itens nas listas.</Empty> : null}

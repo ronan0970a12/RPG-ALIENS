@@ -8,6 +8,7 @@ import { Btn, Empty, Field, fmtDate } from './ui.jsx';
 import { useToast } from './Toast.jsx';
 import PhotoBox from './PhotoBox.jsx';
 import CardCanvas, { cardState } from './CardCanvas.jsx';
+import { uploadPhoto } from '../lib/image.js';
 import { cardArt, roman } from '../lib/tarot.js';
 import { effectIcon, fxPath } from '../lib/effects.js';
 
@@ -283,7 +284,35 @@ export function DiceSection({ ctx }) {
 }
 
 // ---------- listas ----------
-function ItemRow({ def, item, index, total, canEdit, onPatch, onMove, onRemove }) {
+function ItemPhoto({ item, canEdit, userId, onPatch }) {
+  const toast = useToast();
+  const ref = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [big, setBig] = useState(false);
+  async function pick(e) {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setBusy(true);
+    try { onPatch({ photo: await uploadPhoto(f, userId) }); } catch (er) { toast(er.message, { tone: 'err' }); } finally { setBusy(false); }
+  }
+  if (!item.photo && !canEdit) return null;
+  return (
+    <div className="item-photo row">
+      {item.photo ? <button type="button" className="item-thumb" onClick={() => setBig(true)} aria-label="Ampliar foto"><img src={item.photo} alt="" loading="lazy" /></button> : <span className="item-thumb ph" aria-hidden="true">📷</span>}
+      {canEdit ? (
+        <>
+          <input ref={ref} type="file" accept="image/*" hidden onChange={pick} />
+          <Btn size="sm" disabled={busy} onClick={() => ref.current?.click()}>{busy ? 'Enviando…' : item.photo ? 'Trocar foto' : 'Adicionar foto'}</Btn>
+          {item.photo ? <Btn size="sm" onClick={() => onPatch({ photo: '' })}>Remover foto</Btn> : null}
+        </>
+      ) : null}
+      {big ? <div className="lightbox" role="dialog" aria-label="Foto ampliada" onClick={() => setBig(false)}><img src={item.photo} alt="" /></div> : null}
+    </div>
+  );
+}
+
+function ItemRow({ def, item, index, total, canEdit, userId, onPatch, onMove, onRemove }) {
   return (
     <li className="item card">
       <div className="item-head">
@@ -302,6 +331,7 @@ function ItemRow({ def, item, index, total, canEdit, onPatch, onMove, onRemove }
           </div>
         ) : null}
       </div>
+      {def.photo || item.photo ? <ItemPhoto item={item} canEdit={canEdit} userId={userId} onPatch={onPatch} /> : null}
       <textarea className="input" rows={2} placeholder="Descrição" value={item.desc} readOnly={!canEdit} onChange={(e) => onPatch({ desc: e.target.value })} aria-label="Descrição" />
       {item.card ? <CardBadge n={item.card} /> : null}
     </li>
@@ -309,7 +339,7 @@ function ItemRow({ def, item, index, total, canEdit, onPatch, onMove, onRemove }
 }
 
 export function ListSection({ ctx, listKey }) {
-  const { draft, canEdit, updateData } = ctx;
+  const { draft, canEdit, updateData, userId } = ctx;
   const toast = useToast();
   const def = LISTS.find((l) => l.key === listKey);
   const items = draft.data.lists[listKey] || [];
@@ -331,7 +361,7 @@ export function ListSection({ ctx, listKey }) {
       {shown.length ? (
         <ul className="list">
           {shown.map(({ it, i }) => (
-            <ItemRow key={it.id} def={def} item={it} index={i} total={items.length} canEdit={canEdit}
+            <ItemRow key={it.id} def={def} item={it} index={i} total={items.length} canEdit={canEdit} userId={userId}
               onPatch={(p) => setList((a) => a.map((x, k) => (k === i ? { ...x, ...p } : x)))}
               onMove={(dir) => setList((a) => moveItem(a, i, dir))}
               onRemove={() => remove(i)} />

@@ -21,9 +21,9 @@ export const BARS = [
 export const ATTRS = ATTR_KEYS.map((k) => ({ key: k, label: { fisico: 'Físico', foco: 'Foco', mental: 'Mental' }[k] }));
 
 export const LISTS = [
-  { key: 'equipamentos', label: 'Equipamentos', one: 'Equipamento', extra: 'Qtd. / tipo' },
-  { key: 'skills', label: 'Skills', one: 'Skill', extra: 'Custo', rank: true },
-  { key: 'talentos', label: 'Talentos', one: 'Talento', extra: 'Custo', rank: true },
+  { key: 'equipamentos', label: 'Equipamentos', one: 'Equipamento', extra: 'Qtd. / tipo', photo: true },
+  { key: 'skills', label: 'Skills', one: 'Skill', extra: 'Custo', rank: true, photo: true },
+  { key: 'talentos', label: 'Talentos', one: 'Talento', extra: 'Custo', rank: true, photo: true },
   { key: 'mutacoes', label: 'Mutações', one: 'Mutação', extra: 'Estágio' },
   { key: 'anotacoes', label: 'Anotações', one: 'Anotação', extra: '' },
   { key: 'historico', label: 'Histórico', one: 'Registro', extra: '' },

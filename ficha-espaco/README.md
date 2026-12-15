@@ -135,3 +135,5 @@ Físico, Foco e Mental têm ícone em `public/attrs/<fisico|foco|mental>.webp` (
 Cada item da loja tem **Tipo** (Item, Equipamento ou Habilidade) e **Categoria** opcional (filtro para o jogador). Habilidade vai direto para as skills (rank configurável) e só pode ser comprada uma vez. Rode `sql/05_sistema.sql` e depois `sql/06_cartas.sql` de novo.
 
 **Pity visível ou secreto:** cada carta tem a opção "Jogadores veem o contador da garantia". Desmarcada, o jogador não recebe contador nem o aviso de garantia ativada (o servidor não envia). Valor 0 = garantia desligada.
+
+- **Fotos nas listas:** Equipamentos, Skills e Talentos têm "Adicionar foto" (miniatura, clique para ampliar). Não precisa de SQL novo.
